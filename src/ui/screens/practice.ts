@@ -3,7 +3,7 @@ import { choicesFor } from '../../core/quiz.ts';
 import { infoOf } from '../../data/info.ts';
 import { directionHint, getKana } from '../../data/kana.ts';
 import { KANJI_ROWS, kanjiInfo } from '../../data/kanji.ts';
-import { readingOf, rowOf, scriptOf, SCRIPTS } from '../../data/rows.ts';
+import { ja, rowOf, scriptOf, SCRIPTS, speechOf, type Speech } from '../../data/rows.ts';
 import { chick } from '../chick.ts';
 import { h } from '../dom.ts';
 import { glyph } from '../glyph.ts';
@@ -35,7 +35,6 @@ const GOING = ['いいね！', 'その ちょうし！', 'じょうず！', 'ば
 type Stage = 'watch' | Step | 'read';
 const STAGES: Record<Stage, string> = { watch: 'みる', trace: 'なぞる', free: 'じぶんで', read: 'よむ' };
 const ORDER: readonly Stage[] = ['watch', 'trace', 'free', 'read'];
-const START_WORDS: Partial<Record<Stage, string>> = { trace: 'ゆびで なぞってね', free: 'じぶんで かいてみよう！' };
 const ALL_KANJI = KANJI_ROWS.flatMap((r) => r.items);
 
 export const practice =
@@ -68,7 +67,8 @@ export const practice =
     /** 「じぶんで」は、その文字を「なぞる」で一度書けるまで選べない */
     const locked = () => !store.isCleared(char());
     const isLast = () => at === plan.chars.length - 1;
-    const speak = (text: string) => sound.speak(text);
+    const speak = (speech: Speech) => sound.speak(speech);
+    const read = () => speak(speechOf(char()));
 
     const pad = new WritingPad({
       onWait: (i) => {
@@ -83,21 +83,17 @@ export const practice =
         if (step !== 'free') {
           say(TROUBLE[why]);
           sound.hint();
-          speak(TROUBLE[why]);
           return;
         }
         misses++;
-        const lines = encourage({ why, ...attempt }, pick);
-        say(...lines);
+        say(...encourage({ why, ...attempt }, pick));
         sound.cheerUp();
-        speak(lines.join('、'));
         bird.classList.add('cheer');
         later(2600, () => bird.classList.remove('cheer'));
       },
       onNudge: (why) => {
         if (why !== 'more') return say(TROUBLE[why]);
         say(pick(GOING), TROUBLE.more);
-        speak(TROUBLE.more);
       },
       onComplete: complete,
     });
@@ -143,7 +139,7 @@ export const practice =
           const shut = id === 'free' && locked();
           return h(
             'button',
-            // disabled にすると押しても何も起きず、理由が伝わらないので、押せるままにして声で知らせる
+            // disabled にすると押しても何も起きず、理由が伝わらないので、押せるままにして「なぞる」を光らせる
             { class: `step ${id}${shut ? ' locked' : ''}`, 'aria-pressed': String(id === step), 'aria-disabled': String(shut), onclick: () => (sound.tap(), shut ? refuse() : begin(id)) },
             STAGES[id],
             id === 'free' && (shut ? lock() : gem()),
@@ -155,7 +151,6 @@ export const practice =
     /** まだ「じぶんで」に進めないことを伝え、「なぞる」に誘う */
     function refuse(): void {
       say(...LOCKED);
-      speak(LOCKED.join('、'));
       const trace = steps.querySelector('.trace')!;
       trace.classList.remove('here');
       later(20, () => trace.classList.add('here'));
@@ -171,7 +166,7 @@ export const practice =
       card.replaceChildren(...(info ? [infoCard(info, speak)] : []));
       drawProgress();
       begin(plan.start === 'free' && locked() ? 'trace' : plan.start);
-      speak(plan.start === 'watch' && kanjiInfo(char()) ? info!.say : readingOf(char()));
+      read();
     }
 
     /** 書く場所に面を重ねる。null なら、書く場所に戻す */
@@ -221,18 +216,15 @@ export const practice =
       const route = ORDER.filter((id) => (id === 'read' ? kanjiInfo(char()) : plan.start === 'watch' || id === plan.start));
       const next = route.find((id) => ORDER.indexOf(id) > ORDER.indexOf(step));
       if (next === 'free' && locked()) return refuse();
-      if (next) {
-        begin(next);
-        const words = START_WORDS[next];
-        if (words) speak(words);
-      } else if (isLast()) app.show(result(plan, written));
+      if (next) begin(next);
+      else if (isLast()) app.show(result(plan, written));
       else open(at + 1);
     }
 
     function again(): void {
       sound.tap();
       begin(step);
-      if (introducing) speak(infoOf(char())!.say);
+      if (introducing) read();
     }
 
     /** 漢字は、絵と読みとことばを見てから、書きかたに進む */
@@ -247,10 +239,8 @@ export const practice =
       say('よく みててね');
       const finished = await pad.demo();
       if (!alive || !finished) return;
-      if (step === 'watch') {
-        begin('trace');
-        speak(START_WORDS.trace!);
-      } else say('さあ かいてみよう');
+      if (step === 'watch') begin('trace');
+      else say('さあ かいてみよう');
     }
 
     function complete(): void {
@@ -266,15 +256,14 @@ export const practice =
         celebrate(praiseFor({ first, misses, streak }, pick), earned);
       } else {
         const praise = pick(PRAISE);
-        const lines = opened ? [praise, OPENED] : [praise];
-        say(...lines);
+        say(praise, ...(opened ? [OPENED] : []));
         if (opened) {
           drawSteps();
           steps.querySelector('.free')!.classList.add('opened');
         }
         sound.success();
         confetti(el);
-        later(500, () => speak([readingOf(char()), ...lines].join('。')));
+        later(500, read);
       }
       bird.classList.add('hop');
       drawButtons(true);
@@ -294,7 +283,7 @@ export const practice =
       sound.applause();
       confetti(el, 70, 'jewel');
       later(700, () => confetti(el, 40, 'jewel'));
-      later(900, () => sound.speak(`${readingOf(char())}！ ${shout} ${line}`, 'happy'));
+      later(900, read);
       // お祝いのあとは、書いた字とお手本をゆっくり見比べられるようにする
       later(3600, () => {
         party.classList.add('calm');
@@ -317,7 +306,6 @@ export const practice =
       const target = kanjiInfo(char())!;
       const near = KANJI_ROWS.find((r) => r.id === rowOf(char())!.row.id)!.items;
       say('これは なんて よむ？');
-      speak('これは なんて よむ？');
       drawButtons();
       cover(
         quizPanel({
@@ -328,7 +316,6 @@ export const practice =
           onWrong: (k) => {
             say(`「${k.say}」は これじゃ ないよ`, 'もういちど えらんでね');
             sound.hint();
-            speak(`${k.say}、じゃ ないよ`);
           },
           onRight: (first) => {
             bird.classList.add('hop');
@@ -340,7 +327,7 @@ export const practice =
               sound.success();
               confetti(el);
             }
-            later(900, () => speak(`せいかい。${infoOf(char())!.say}`));
+            later(900, () => speak(ja(target.say)));
             drawButtons(true);
           },
         }),
@@ -378,7 +365,6 @@ export const practice =
       if (grand) sound.grand();
       else sound.fanfare();
       if (kind === 'milestone') sound.applause(2.6);
-      sound.speak(`${title}${label}`, grand ? 'happy' : 'plain');
     }
 
     open(0);

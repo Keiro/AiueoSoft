@@ -2,7 +2,7 @@ import { backButton, type App, type ScreenFactory } from '../../app.ts';
 import { shuffle } from '../../core/picker.ts';
 import { choicesFor } from '../../core/quiz.ts';
 import { KANJI_ROWS, type KanjiRow } from '../../data/kanji.ts';
-import { rowsOf } from '../../data/rows.ts';
+import { ja, rowsOf } from '../../data/rows.ts';
 import { chick } from '../chick.ts';
 import { h } from '../dom.ts';
 import { quizPanel } from '../reading.ts';
@@ -22,7 +22,6 @@ export const readingQuiz =
     const marks = new Map<number, Mark>();
     const back = () => app.show(selectRow);
     let at = 0;
-    let timer = 0;
 
     const dots = h('nav', { class: 'dots' });
     const bubble = h('p', { class: 'bubble', 'aria-live': 'polite' });
@@ -56,7 +55,6 @@ export const readingQuiz =
     /** 練習画面と同じ「つぎに すすむ」。まだ答えていなくても、とばせる */
     function drawNext(ready: boolean): void {
       const next = () => {
-        clearTimeout(timer);
         sound.tap();
         if (at === items.length - 1) return app.show(finish);
         at++;
@@ -71,17 +69,17 @@ export const readingQuiz =
       bird.classList.remove('hop', 'crowned');
       drawNext(false);
       say('どの かんじかな？');
-      sound.speak(`${target.say}。どの かんじかな？`);
+      sound.speak(ja(target.say));
       stage.replaceChildren(
         quizPanel({
           kind: 'pick',
           target,
           choices: choicesFor(target, row.items, ALL),
-          speak: (t) => sound.speak(t),
+          speak: (s) => sound.speak(s),
           onWrong: (k) => {
             say(`それは「${k.say}」`, 'もういちど えらんでね');
             sound.hint();
-            sound.speak(`それは、${k.say}`);
+            sound.speak(ja(k.say));
           },
           onRight: (first) => {
             marks.set(at, first ? 'gem' : 'star');
@@ -92,7 +90,6 @@ export const readingQuiz =
             if (first) sound.sparkle();
             else sound.success();
             confetti(el, 30, first ? 'jewel' : 'paper');
-            timer = window.setTimeout(() => sound.speak(`せいかい。${target.say}`), 900);
             drawNext(true);
           },
         }),
@@ -100,5 +97,5 @@ export const readingQuiz =
     }
 
     ask();
-    return { el, back, destroy: () => clearTimeout(timer) };
+    return { el, back };
   };

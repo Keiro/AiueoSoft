@@ -3,7 +3,7 @@ import { BOX } from '../src/core/geometry.ts';
 import { directionHint, getKana, hasKana } from '../src/data/kana.ts';
 import { infoOf } from '../src/data/info.ts';
 import { KANJI_ROWS, rubyParts, toKana } from '../src/data/kanji.ts';
-import { SCRIPTS, allChars, readingOf, rowOf, rowsOf, scriptOf, voiced } from '../src/data/rows.ts';
+import { SCRIPTS, allChars, ja, rowOf, rowsOf, scriptOf, speechOf, voiced } from '../src/data/rows.ts';
 import { isDrawn } from '../src/ui/pictures.ts';
 
 // 設計書 付録の画数
@@ -80,20 +80,23 @@ test('向きの案内', () => {
 });
 
 test('読みと行', () => {
-  expect(readingOf('は')).toBe('ハ');
-  expect(readingOf('ゃ')).toBe('ちいさい ヤ');
-  expect(readingOf('ッ')).toBe('ちいさい ツ');
+  expect(speechOf('は')).toEqual(ja('ハ'));
+  expect(speechOf('ゃ')).toEqual(ja('ちいさい ヤ'));
+  expect(speechOf('ッ')).toEqual(ja('ちいさい ツ'));
   expect(rowOf('ん')?.row.id).toBe('wa');
   expect(rowOf('ン')?.script).toBe('kata');
   expect(rowOf('が')?.row.id).toBe('ga');
   expect(rowOf('ポ')).toMatchObject({ script: 'kata', row: { id: 'pa' } });
-  expect(readingOf('ぎ')).toBe('ギ');
+  expect(speechOf('ぎ')).toEqual(ja('ギ'));
   expect(rowOf('ゃ')).toBeNull();
-  expect(readingOf('山')).toBe('やま');
-  expect(readingOf('日')).toBe('ヒ'); // 1文字の読みは、助詞などと読まれないようカタカナで渡す
+  expect(speechOf('山')).toEqual(ja('やま'));
+  expect(speechOf('日')).toEqual(ja('ヒ')); // 1文字の読みは、助詞などと読まれないようカタカナで渡す
   expect(voiced('ひ。おひさま。にちようび')).toBe('ヒ。おひさま。にちようび');
   expect(voiced('それは、め')).toBe('それは、メ');
-  expect(readingOf('b')).toBe('ビー');
+  // 英字とことばは英語の声で読む。「B」だけだと「capital B」と読む声があるので、点をつける
+  for (const c of 'bB') expect(speechOf(c)).toEqual({ text: 'B.', lang: 'en' });
+  expect(infoOf('b')!.say).toEqual({ text: 'B. bus', lang: 'en' });
+  expect(infoOf('山')!.say).toEqual(ja('やま。やまのぼり。ふじさん'));
   expect(rowOf('月')?.row.id).toBe('week');
   for (const script of SCRIPTS) for (const c of allChars(script)) expect(scriptOf(c), c).toBe(script);
 });

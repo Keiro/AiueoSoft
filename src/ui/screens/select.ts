@@ -40,5 +40,5 @@ export function selectRow(app: App): Screen {
       }),
     ),
   );
-  return { el, back, say: title };
+  return { el, back };
 }

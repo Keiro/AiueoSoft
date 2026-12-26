@@ -38,5 +38,5 @@ export const result =
     );
     confetti(el, 60);
     app.sound.fanfare();
-    return { el, back: plan.back, say: 'できたね！' };
+    return { el, back: plan.back };
   };

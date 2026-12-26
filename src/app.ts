@@ -7,8 +7,6 @@ export interface Screen {
   el: HTMLElement;
   /** 端末の「戻る」と、画面の戻るボタンの行き先。ホームでは null */
   back: (() => void) | null;
-  /** 表示したときに読みあげる言葉 */
-  say?: string;
   destroy?: () => void;
 }
 
@@ -45,7 +43,6 @@ export class App {
     screen.el.classList.add('screen');
     // Android の「戻る」でアプリが閉じないよう、ホーム以外では履歴を1つ積んでおく
     if (screen.back && history.state !== 'inner') history.pushState('inner', '');
-    if (screen.say) this.sound.speak(screen.say);
   }
 
   get script(): Script {

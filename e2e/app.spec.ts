@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { drag, press, saved, seed, strokesOf, swipe, traced, write } from './helpers.ts';
+import { drag, listen, press, saved, seed, strokesOf, swipe, traced, write } from './helpers.ts';
 
 test.beforeEach(({ page }) => {
   page.on('pageerror', (e) => {
@@ -464,4 +464,59 @@ test('ランダムを「じぶんで」にしても、まだ書けていない�
   }
   await expect(page.getByRole('heading', { name: 'できたね！' })).toBeVisible();
   expect(done.size).toBe(3);
+});
+
+test('読みあげるのは文字の読みだけ。説明・ほめ言葉・励まし・シールの名前は読まない', async ({ page }) => {
+  const heard = await listen(page);
+  await seed(page, { kana: { あ: { plays: 9, cleared: true, frees: 9, reads: 0, misses: [], lastPlayed: '' } } });
+  await page.goto('');
+  await press(page, 'カタカナ');
+  await press(page, 'ひらがな');
+  await press(page, /えらんで/);
+  expect(await heard()).toEqual([]);
+  await press(page, /^やぎょう/);
+  expect(await heard()).toEqual([['ja-JP', 'ヤ']]); // 文字を開いたとき
+  await press(page, 'なぞる');
+  await page.locator('.step.free').click({ force: true });
+  await drag(page, [...strokesOf('や')[0]!].reverse());
+  await expect(page.locator('.bubble')).toContainText('はんたいむき だよ');
+  expect(await heard()).toEqual([]);
+  await write(page, 'trace', 'や', swipe);
+  await page.waitForTimeout(700);
+  expect(await heard()).toEqual([['ja-JP', 'ヤ']]); // 書けたとき
+  await press(page, 'つぎに すすむ');
+  await swipe(page, [...strokesOf('や')[0]!].reverse());
+  await write(page, 'free', 'や', swipe);
+  await expect(page.getByRole('dialog')).toContainText('ごほうびシール');
+  expect(await heard()).toEqual([['ja-JP', 'ヤ']]);
+});
+
+test('英字とことばは、英語の声で読む', async ({ page }) => {
+  const heard = await listen(page);
+  await seed(page, { script: 'lower' });
+  await page.goto('');
+  await press(page, /えらんで/);
+  await press(page, /^a〜e/);
+  expect(await heard()).toEqual([['en-US', 'A.']]);
+  await page.locator('.info').click();
+  expect(await heard()).toEqual([['en-US', 'A. apple']]);
+});
+
+test('漢字は読みだけを読み、ことばは押したときに読む。クイズは問題の読みを読む', async ({ page }) => {
+  const heard = await listen(page);
+  await seed(page, { script: 'kanji' });
+  await page.goto('');
+  await press(page, /えらんで/);
+  await page.locator('.row').nth(3).click();
+  expect(await heard()).toEqual([['ja-JP', 'やま']]);
+  await page.locator('.panel .words button').first().click();
+  expect(await heard()).toEqual([['ja-JP', 'やまのぼり']]);
+  await press(page, 'よむ');
+  expect(await heard()).toEqual([]); // 答えになるので読まない
+  await press(page, 'やま');
+  await page.waitForTimeout(1100);
+  expect(await heard()).toEqual([['ja-JP', 'やま']]);
+  await press(page, 'もどる');
+  await press(page, 'しぜんの よみかた クイズ');
+  expect(await heard()).toEqual([['ja-JP', await page.locator('.listen span').textContent()]]);
 });

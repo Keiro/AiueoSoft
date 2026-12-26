@@ -1,5 +1,6 @@
 import { toKana, rubyParts, type KanjiInfo } from '../data/kanji.ts';
 import type { Info } from '../data/info.ts';
+import { ja, type Speech } from '../data/rows.ts';
 import { h } from './dom.ts';
 import { glyph } from './glyph.ts';
 import { picture } from './pictures.ts';
@@ -9,23 +10,23 @@ export const ruby = (text: string): HTMLElement =>
   h('span', { class: 'ruby' }, ...rubyParts(text).map((p) => (p.ruby ? h('ruby', {}, p.text, h('rt', {}, p.ruby)) : p.text)));
 
 /** 練習中に出しておく、絵と読みのカード。押すと読みあげる */
-export const infoCard = (info: Info, speak: (text: string) => void): HTMLElement =>
+export const infoCard = (info: Info, speak: (speech: Speech) => void): HTMLElement =>
   h(
     'button',
-    { class: 'info', 'aria-label': `よみかたを きく: ${info.say}`, onclick: () => speak(info.say) },
+    { class: 'info', 'aria-label': `よみかたを きく: ${[info.yomi, ...info.words].map(toKana).join('。')}`, onclick: () => speak(info.say) },
     picture(info.pic),
     h('span', { class: 'yomi' }, ruby(info.yomi)),
     h('span', { class: 'words' }, ...info.words.map(ruby)),
   );
 
 /** 書く前に、絵・読み・ことばを大きく見せる。それぞれ押すと読みあげる */
-export const introPanel = (char: string, info: Info, speak: (text: string) => void): HTMLElement =>
+export const introPanel = (char: string, info: Info, speak: (speech: Speech) => void): HTMLElement =>
   h(
     'div',
     { class: 'panel intro' },
     h('div', { class: 'lead-pic' }, picture(info.pic), glyph(char, 9)),
-    h('button', { class: 'yomi', onclick: () => speak(toKana(info.yomi)) }, ruby(info.yomi)),
-    h('div', { class: 'words' }, ...info.words.map((w) => h('button', { onclick: () => speak(toKana(w)) }, ruby(w)))),
+    h('button', { class: 'yomi', onclick: () => speak(ja(toKana(info.yomi))) }, ruby(info.yomi)),
+    h('div', { class: 'words' }, ...info.words.map((w) => h('button', { onclick: () => speak(ja(toKana(w))) }, ruby(w)))),
   );
 
 export interface Quiz {
@@ -33,7 +34,7 @@ export interface Quiz {
   kind: 'read' | 'pick';
   target: KanjiInfo;
   choices: KanjiInfo[];
-  speak: (text: string) => void;
+  speak: (speech: Speech) => void;
   onWrong: (chosen: KanjiInfo) => void;
   /** first: 1回で当てたか */
   onRight: (first: boolean) => void;
@@ -70,7 +71,7 @@ export function quizPanel({ kind, target, choices, speak, onWrong, onRight }: Qu
   const prompt =
     kind === 'read'
       ? h('div', { class: 'ask' }, glyph(target.char, 9))
-      : h('button', { class: 'ask listen', 'aria-label': `もういちど きく: ${target.say}`, onclick: () => speak(target.say) }, h('b', { 'aria-hidden': 'true' }, '🔊'), h('span', {}, target.say));
+      : h('button', { class: 'ask listen', 'aria-label': `もういちど きく: ${target.say}`, onclick: () => speak(ja(target.say)) }, h('b', { 'aria-hidden': 'true' }, '🔊'), h('span', {}, target.say));
   const panel = h('div', { class: `panel quiz ${kind}` }, prompt, h('div', { class: 'choices' }, ...buttons));
   return panel;
 }

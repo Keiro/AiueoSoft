@@ -69,6 +69,5 @@ export function randomRange(app: App): Screen {
       h('div', { class: 'actions' }, all, go),
     ),
     back,
-    say: 'どこから だす？',
   };
 }

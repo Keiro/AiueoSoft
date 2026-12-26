@@ -37,7 +37,6 @@ export function scriptToggle(app: App, onChange: () => void): HTMLElement {
             app.setScript(id);
             app.sound.tap();
             onChange();
-            app.sound.speak(label);
           },
         },
         short,
@@ -63,7 +62,6 @@ export function messageScreen(opts: {
       h('button', { class: 'big main', onclick: opts.go }, opts.button),
     ),
     back: opts.back,
-    say: opts.text.join('、'),
   };
 }
 

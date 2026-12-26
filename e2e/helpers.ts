@@ -60,4 +60,22 @@ export async function seed(page: Page, data: object): Promise<void> {
 export const traced = (chars: string) =>
   Object.fromEntries([...chars].map((c) => [c, { plays: 1, cleared: true, frees: 0, reads: 0, misses: [], lastPlayed: '' }]));
 
+/** 読みあげを鳴らさずに記録する。返す関数は、前に呼んでから読まれたものを [言語, 言葉] で返す */
+export async function listen(page: Page): Promise<() => Promise<[string, string][]>> {
+  await page.addInitScript(() => {
+    const log: [string, string][] = [];
+    const engine = {
+      speaking: false, pending: false, getVoices: () => [], cancel() {},
+      speak(u: SpeechSynthesisUtterance) {
+        log.push([u.lang, u.text]);
+        u.onstart?.({} as SpeechSynthesisEvent);
+        u.onend?.({} as SpeechSynthesisEvent);
+      },
+    };
+    Object.defineProperty(window, 'speechSynthesis', { value: engine });
+    Object.assign(window, { heard: () => log.splice(0) });
+  });
+  return () => page.evaluate(() => (window as unknown as { heard: () => [string, string][] }).heard());
+}
+
 export const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('aiueo-soft') ?? '{}'));

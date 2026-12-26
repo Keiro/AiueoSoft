@@ -1,5 +1,4 @@
 import { KANJI_ROWS, kanjiInfo } from './kanji.ts';
-import { LETTER_NAMES } from './letters.ts';
 
 export type Script = 'hira' | 'kata' | 'upper' | 'lower' | 'kanji';
 
@@ -90,11 +89,24 @@ export const voiced = (text: string) =>
 
 const SMALL = 'ァィゥェォッャュョ';
 
-/** 読みあげ用。「は」「へ」が助詞として読まれないようカタカナで渡す。 */
-export function readingOf(char: string): string {
+/** 読みあげる言葉と、どちらの声で読むか */
+export interface Speech {
+  text: string;
+  lang: 'ja' | 'en';
+}
+export const ja = (text: string): Speech => ({ text, lang: 'ja' });
+
+/** 文字の読み。英字は英語の声で読む */
+export function speechOf(char: string): Speech {
   const script = scriptOf(char);
-  if (script === 'kanji') return voiced(kanjiInfo(char)!.say);
-  if (script === 'upper' || script === 'lower') return LETTER_NAMES[char.toUpperCase()]!;
+  // 「A」だけだと「capital A」と読む声があるので、点をつけて文字の名前だけにする
+  if (script === 'upper' || script === 'lower') return { text: `${char.toUpperCase()}.`, lang: 'en' };
+  return ja(kanaReading(char));
+}
+
+/** 「は」「へ」が助詞として読まれないようカタカナで渡す。 */
+function kanaReading(char: string): string {
+  if (kanjiInfo(char)) return voiced(kanjiInfo(char)!.say);
   if (char === 'ー') return 'のばす ぼう';
   const kata = toKatakana(char);
   if (!SMALL.includes(kata)) return kata;

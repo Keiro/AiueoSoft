@@ -1,5 +1,6 @@
 import { backButton, type App, type Screen } from '../../app.ts';
 import { h } from '../dom.ts';
+import { ja } from '../../data/rows.ts';
 import { stampCount, stamps } from '../party.ts';
 import { STICKERS, stickerArt, type StickerInfo } from '../stickers.ts';
 import { badge, gem, gemCount, scriptToggle } from './common.ts';
@@ -14,7 +15,7 @@ export function stickerBook(app: App): Screen {
       { class: 'sheet' },
       ...list.map((x) =>
         have.has(x.id)
-          ? h('button', { class: 'slot got', 'aria-label': x.label, onclick: () => (app.sound.tap(), app.sound.speak(x.label)) }, stickerArt(x.id), h('span', {}, x.label))
+          ? h('button', { class: 'slot got', 'aria-label': x.label, onclick: () => (app.sound.tap(), app.sound.speak(ja(x.label))) }, stickerArt(x.id), h('span', {}, x.label))
           : h('div', { class: 'slot', 'aria-label': 'まだ ないよ' }, h('b', {}, '？'), x.kind === 'milestone' && h('span', {}, `${x.id.replace('free-', '')}かい`)),
       ),
     );
@@ -40,6 +41,5 @@ export function stickerBook(app: App): Screen {
       page('なぞると もらえる シール', 'friend'),
     ),
     back,
-    say: 'シールちょう',
   };
 }
