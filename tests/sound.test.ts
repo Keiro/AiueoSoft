@@ -1,111 +1,116 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import index from '../src/assets/voice/index.json';
 import { Sound } from '../src/audio/sound.ts';
 import { initialData } from '../src/core/progress.ts';
-import { ja } from '../src/data/rows.ts';
 
-/** 実際のブラウザーと同じく、中止した直後に頼まれたものを取りこぼす、読みあげのまね */
-class Engine {
-  speaking = false;
-  pending = false;
-  heard: string[] = [];
-  asked: { text: string; voice: unknown; lang: string }[] = [];
-  /** 頼まれても声を出さない回数 */
-  silent = 0;
-  voices = [{ name: 'Albert', lang: 'en-US', localService: true }, { name: 'Kyoko', lang: 'ja-JP', localService: true }];
-  private cancelled = -Infinity;
-  private now: { onend?: () => void } | null = null;
-  addEventListener() {}
-  getVoices = () => this.voices;
-  speak(u: { text: string; lang: string; voice?: unknown; onstart?: () => void; onend?: () => void }) {
-    this.asked.push({ text: u.text, voice: u.voice, lang: u.lang });
-    this.speaking = true;
-    if (performance.now() - this.cancelled < 30 || this.silent-- > 0) return; // 始まらないまま固まる
-    this.now = u;
-    this.heard.push(u.text);
-    u.onstart?.();
-    setTimeout(() => {
-      if (this.now !== u) return;
-      this.speaking = false;
-      u.onend?.();
-    }, 900);
-  }
-  cancel() {
-    this.speaking = false;
-    this.now = null;
-    this.cancelled = performance.now();
+const settings = { ...initialData().settings };
+let log: [event: string, at: number][];
+/** 音量を変えた記録。声を止めるときの 0 も入る */
+let volumes: number[];
+let online: boolean;
+let sound: Sound;
+let start: number;
+const now = () => Math.round(performance.now() - start);
+
+/** どの声も 0.5秒で鳴り終わる、音の出口のまね */
+class Context {
+  state = 'running';
+  currentTime = 0;
+  destination = {};
+  resume = async () => {};
+  decodeAudioData = async (data: ArrayBuffer) => ({ duration: 0.5, text: names.get(new Uint8Array(data).join()) });
+  createGain = () => ({ gain: { setTargetAtTime: (to: number) => volumes.push(to) }, connect: (to: unknown) => to });
+  createBufferSource() {
+    const source = { buffer: null as { text: string } | null, connect: (to: unknown) => to, start: () => log.push([source.buffer!.text, now()]), stop: () => log.push([`止: ${source.buffer!.text}`, now()]) };
+    return source;
   }
 }
+const names = new Map<string, string>();
+const files = new Map(['kana', 'letters', 'kanji', 'talk', 'stickers'].map((p) => [p, readFileSync(new URL(`../src/assets/voice/${p}.bin`, import.meta.url))]));
+for (const [text, [pack, from, length]] of Object.entries(index as unknown as Record<string, [string, number, number]>)) names.set(new Uint8Array(files.get(pack)!.subarray(from, from + length)).join(), text);
 
-let engine: Engine;
-let sound: Sound;
-const settings = { ...initialData().settings };
+const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
-  engine = new Engine();
+  log = [];
+  volumes = [];
+  online = true;
   settings.voice = true;
-  vi.stubGlobal('speechSynthesis', engine);
-  vi.stubGlobal('window', globalThis);
-  vi.stubGlobal('SpeechSynthesisUtterance', class { text: string; constructor(text: string) { this.text = text; } });
+  vi.stubGlobal('AudioContext', Context);
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (!online) throw new TypeError('offline');
+    const file = files.get(/(\w+)\.bin/.exec(url)![1]!)!;
+    return { ok: true, arrayBuffer: async () => new Uint8Array(file).buffer };
+  });
   sound = new Sound(() => settings);
+  sound.unlock();
+  start = performance.now();
 });
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
-test('最初の読みあげは、触った処理の中ですぐに頼む(iPad では、そうしないと声が出ない)', () => {
-  sound.speak(ja('ア'));
-  expect(engine.heard).toEqual(['ア']);
+test('言葉を、間をあけて順に読む。1文字のひらがなは、カタカナと同じ声', async () => {
+  void sound.speak(['め', 'じょうず！', 'apple']);
+  await pass(3000);
+  expect(log.map(([t]) => t)).toEqual(['メ', 'じょうず！', 'apple']);
+  expect(log[1]![1] - log[0]![1]).toBeGreaterThan(500);
 });
 
-test('読みあげの途中で画面が変わっても、次の文字を必ず読む', () => {
-  sound.speak(ja('どの ぎょうに する？'));
-  vi.advanceTimersByTime(400);
-  sound.hush(); // 画面の切りかえ
-  sound.speak(ja('ア'));
-  vi.advanceTimersByTime(300);
-  expect(engine.heard).toEqual(['どの ぎょうに する？', 'ア']);
+test('次を頼むと、前の声を止め、残りの言葉も読まない', async () => {
+  void sound.speak(['ア', 'じょうず！']);
+  await pass(100);
+  void sound.speak('イ');
+  await pass(3000);
+  expect(log.map(([t]) => t)).toEqual(['ア', '止: ア', 'イ']);
 });
 
-test('続けて頼まれたら、最後のものだけを読む', () => {
-  for (const c of ['ア', 'イ', 'ウ']) sound.speak(ja(c));
-  vi.advanceTimersByTime(5000);
-  expect(engine.heard).toEqual(['ア', 'ウ']);
-  expect(engine.asked).toHaveLength(2); // 読み終わったものを、やり直さない
+test('遅らせた読みあげは、始まる前でも止められる。止めたあとも、待っている側は先に進める', async () => {
+  const done = vi.fn();
+  void sound.speak('ア', 900).then(done);
+  await pass(500);
+  expect(log).toEqual([]);
+  sound.hush();
+  await pass(3000);
+  expect(log).toEqual([]);
+  expect(done).toHaveBeenCalled();
 });
 
-test('声が始まらなければやり直し、最後は声の選択を機器に任せる', () => {
-  engine.silent = 2;
-  sound.speak(ja('ア'));
-  vi.advanceTimersByTime(8000);
-  expect(engine.heard).toEqual(['ア']);
-  expect(engine.asked.map((a) => !!a.voice)).toEqual([true, true, false]);
-  engine.silent = 99;
-  sound.speak(ja('イ'));
-  vi.advanceTimersByTime(60_000);
-  expect(engine.asked.filter((a) => a.text === 'イ')).toHaveLength(3); // いつまでもくり返さない
+test('読み終わったことがわかる', async () => {
+  const done = vi.fn();
+  void sound.speak(['ア', 'イ'], 300).then(done);
+  await pass(1200);
+  expect(done).not.toHaveBeenCalled();
+  await pass(800);
+  expect(done).toHaveBeenCalled();
 });
 
-test('オフのときは読まない', () => {
+test('話している間は効果音を小さくし、終わったら戻す', async () => {
+  void sound.speak(['ア', 'イ']);
+  await pass(1000);
+  expect(volumes.at(-1)).toBeLessThan(1);
+  await pass(1000);
+  expect(volumes.at(-1)).toBe(1);
+});
+
+test('オフのときと、まだ一度も触っていないときは読まない', async () => {
   settings.voice = false;
-  sound.speak(ja('ア'));
-  vi.advanceTimersByTime(5000);
-  expect(engine.asked).toEqual([]);
+  await sound.speak('ア');
+  settings.voice = true;
+  await new Sound(() => settings).speak('ア');
+  expect(log).toEqual([]);
 });
 
-test.each([['日本語がない', [{ name: 'Albert', lang: 'en-US', localService: true }]], ['空', []]])('声の一覧が%sときも、日本語を指定して頼む', (_, voices) => {
-  engine.voices = voices;
-  new Sound(() => settings).speak(ja('イ'));
-  expect(engine.asked).toEqual([{ text: 'イ', voice: undefined, lang: 'ja-JP' }]);
-});
-
-test('英語は英語の声で読む。変わった声しかなければ、声は選ばず言語だけを指定する', () => {
-  sound.speak({ text: 'A.', lang: 'en' });
-  expect(engine.asked.at(-1)).toEqual({ text: 'A.', voice: undefined, lang: 'en-US' });
-  vi.advanceTimersByTime(2000);
-  const samantha = { name: 'Samantha', lang: 'en-US', localService: true };
-  engine.voices.push(samantha);
-  sound.speak({ text: 'apple', lang: 'en' });
-  expect(engine.asked.at(-1)).toEqual({ text: 'apple', voice: samantha, lang: 'en-US' });
+test('声のファイルを読みこめなくても止まらず、通信が戻れば読む', async () => {
+  online = false;
+  void sound.speak('ア');
+  await pass(1000);
+  expect(log).toEqual([]);
+  online = true;
+  void sound.speak('ア');
+  await pass(1000);
+  expect(log.map(([t]) => t)).toEqual(['ア']);
 });

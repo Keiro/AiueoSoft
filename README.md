@@ -23,6 +23,7 @@ npm run e2e        # 画面のテスト(先に build が必要。初回は npx p
 |---|---|
 | `npm run data` | `data/` の書き順データを変えたとき |
 | `npm run font` | 画面の文言に新しい文字が増えたとき(忘れると単体テストが知らせる) |
+| `npm run voice` | ひよこの言葉や、漢字・シールの名前を変えたとき(忘れると単体テストが知らせる)。先に `data/voice.json` に読みを書く。VOICEVOX と ffmpeg が必要([詳細](docs/design.md#11-音)) |
 | `npm run icons` | アイコンを変えるとき |
 
 ## 公開
@@ -35,4 +36,5 @@ npm run e2e        # 画面のテスト(先に build が必要。初回は npx p
 
 - 書き順データ(ひらがな・カタカナ・漢字): [KanjiVG](https://kanjivg.tagaini.net/) © Ulrich Apel、[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)。画ごとの線を取り出して加工しています。`data/` と `src/data/strokes.json` は同じ条件で提供します([詳細](data/LICENSE))。
 - アルファベットの線(`data/alphabet.json`)は、このソフト用に作ったものです。
+- 日本語の声: [VOICEVOX:ずんだもん](https://voicevox.hiroshiba.jp/)。声の高さを変えています。英語の声: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)(Apache License 2.0)。音声ファイルを使うときの条件は[こちら](src/assets/voice/LICENSE)。
 - フォント: M PLUS Rounded 1c、[SIL Open Font License 1.1](src/assets/fonts/OFL.txt)。使う文字だけを抜き出しています。

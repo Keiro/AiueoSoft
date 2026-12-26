@@ -1,5 +1,6 @@
 import { dist, flattenPath, resample, type Point } from '../core/geometry.ts';
 import { isKana } from './rows.ts';
+import { DIRECTION } from './talk.ts';
 import strokesJson from './strokes.json' with { type: 'json' };
 
 export interface Stroke {
@@ -40,15 +41,15 @@ export function directionHint(points: readonly Point[]): string {
   const start = points[0]!;
   const end = points[points.length - 1]!;
   const length = points.length - 1;
-  if (length < 8) return 'ちょんと てんを うとう'; // i の点
-  if (length > 60 && length > 1.9 * dist(start, end)) return 'ぐるっと かこう';
+  if (length < 8) return DIRECTION.dot; // i の点
+  if (length > 60 && length > 1.9 * dist(start, end)) return DIRECTION.round;
   // ほぼまっすぐな画は終点、曲がる画は書きはじめの向きを案内する
   const gentle = length < 1.15 * dist(start, end);
   const ahead = gentle ? end : points[Math.min(length, Math.max(10, Math.round(length * 0.4)))]!;
   const angle = (Math.atan2(ahead[1] - start[1], ahead[0] - start[0]) * 180) / Math.PI;
-  if (Math.abs(angle) <= 28) return 'ひだりから みぎへ';
-  if (Math.abs(angle) >= 152) return 'みぎから ひだりへ';
-  if (angle < 0) return 'したから うえへ';
-  if (angle > 65 && angle < 115) return 'うえから したへ';
-  return 'ななめ したへ';
+  if (Math.abs(angle) <= 28) return DIRECTION.right;
+  if (Math.abs(angle) >= 152) return DIRECTION.left;
+  if (angle < 0) return DIRECTION.up;
+  if (angle > 65 && angle < 115) return DIRECTION.down;
+  return DIRECTION.slant;
 }

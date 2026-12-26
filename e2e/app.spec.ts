@@ -161,14 +161,17 @@ test('端末の「戻る」では、1つ前の画面に戻る', async ({ page })
   await expect(page.locator('.home')).toBeVisible();
 });
 
-test('一度開けば、通信なしでも起動する', async ({ page, context, browserName }) => {
+test('一度開けば、通信なしでも起動し、声も出る', async ({ page, context, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright の WebKit では通信断を再現できないため、実機で確認する');
+  const heard = await listen(page);
   await page.goto('');
   await page.evaluate(() => navigator.serviceWorker.ready);
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole('button', { name: /えらんで/ })).toBeVisible();
   expect(await page.evaluate(() => document.fonts.load('20px Rounded', 'あ').then((f) => f.length))).toBe(1);
+  await press(page, 'シールちょう');
+  await says(heard, 'シールちょう', 'あと 10かいで シール！');
 });
 
 test('指で書いている間に手のひらが触れても、線は乱れない', async ({ page, browserName, isMobile }) => {
@@ -466,29 +469,55 @@ test('ランダムを「じぶんで」にしても、まだ書けていない�
   expect(done.size).toBe(3);
 });
 
-test('読みあげるのは文字の読みだけ。説明・ほめ言葉・励まし・シールの名前は読まない', async ({ page }) => {
+/** 鳴った声がそろうまで待って、順番も確かめる */
+const says = (heard: () => Promise<string[]>, ...lines: string[]) => {
+  const all: string[] = [];
+  return expect.poll(async () => (all.push(...(await heard())), all), { timeout: 6000 }).toEqual(lines);
+};
+
+test('ひよこが、画面の案内・文字の読み・書きかたのコツ・ほめ言葉・シールの名前を話す', async ({ page }) => {
   const heard = await listen(page);
   await seed(page, { kana: { あ: { plays: 9, cleared: true, frees: 9, reads: 0, misses: [], lastPlayed: '' } } });
   await page.goto('');
   await press(page, 'カタカナ');
+  await says(heard, 'カタカナ');
   await press(page, 'ひらがな');
+  await says(heard, 'ひらがな');
   await press(page, /えらんで/);
-  expect(await heard()).toEqual([]);
+  await says(heard, 'どの ぎょうに する？');
   await press(page, /^やぎょう/);
-  expect(await heard()).toEqual([['ja-JP', 'ヤ']]); // 文字を開いたとき
+  await says(heard, 'ヤ', 'よく みててね'); // 文字の読みが先
   await press(page, 'なぞる');
+  await says(heard, '1かくめ だよ', 'ぐるっと かこう');
   await page.locator('.step.free').click({ force: true });
+  await says(heard, 'まずは なぞって みよう！', 'かけたら じぶんで だよ');
   await drag(page, [...strokesOf('や')[0]!].reverse());
   await expect(page.locator('.bubble')).toContainText('はんたいむき だよ');
-  expect(await heard()).toEqual([]);
+  await expect.poll(async () => (await heard()).at(-1), { timeout: 6000 }).toBe('はんたいむき だよ');
   await write(page, 'trace', 'や', swipe);
-  await page.waitForTimeout(700);
-  expect(await heard()).toEqual([['ja-JP', 'ヤ']]); // 書けたとき
+  await page.waitForTimeout(1500);
+  const praise = await page.locator('.bubble span').first().textContent();
+  expect((await heard()).slice(-3)).toEqual(['ヤ', praise, 'じぶんでも できるよ！']);
   await press(page, 'つぎに すすむ');
-  await swipe(page, [...strokesOf('や')[0]!].reverse());
+  await says(heard, '1かくめ だよ', 'じぶんで かいてみよう');
   await write(page, 'free', 'や', swipe);
+  const shout = (await page.locator('.shout').textContent())!.replaceAll('\u00a0', ' ');
   await expect(page.getByRole('dialog')).toContainText('ごほうびシール');
-  expect(await heard()).toEqual([['ja-JP', 'ヤ']]);
+  await page.waitForTimeout(700);
+  // シールがあるときは、ほめ言葉を短く切りあげてから見せる
+  expect((await heard()).slice(-4)).toEqual(['ヤ', shout, 'じぶんで 10かい できた！ ごほうびシールだよ！', 'はなの ようせい']);
+});
+
+test('読みあげをオフにすると、どの画面でも話さない', async ({ page }) => {
+  const heard = await listen(page);
+  await seed(page, { settings: { voice: false } });
+  await page.goto('');
+  await press(page, /えらんで/);
+  await press(page, /^やぎょう/);
+  await press(page, 'なぞる');
+  await write(page, 'trace', 'や', swipe);
+  await page.waitForTimeout(1500);
+  expect(await heard()).toEqual([]);
 });
 
 test('英字とことばは、英語の声で読む', async ({ page }) => {
@@ -496,29 +525,51 @@ test('英字とことばは、英語の声で読む', async ({ page }) => {
   await seed(page, { script: 'lower' });
   await page.goto('');
   await press(page, /えらんで/);
+  await says(heard, 'どれに する？');
   await press(page, /^a〜e/);
-  expect(await heard()).toEqual([['en-US', 'A.']]);
+  await says(heard, 'A.', 'apple', 'よく みててね');
   await page.locator('.info').click();
-  expect(await heard()).toEqual([['en-US', 'A. apple']]);
+  await says(heard, 'A.', 'apple');
 });
 
-test('漢字は読みだけを読み、ことばは押したときに読む。クイズは問題の読みを読む', async ({ page }) => {
+test('漢字は、読みとことばを読む。クイズでは、選ぶ前に答えを言わない', async ({ page }) => {
   const heard = await listen(page);
   await seed(page, { script: 'kanji' });
   await page.goto('');
   await press(page, /えらんで/);
+  await says(heard, 'どれに する？');
   await page.locator('.row').nth(3).click();
-  expect(await heard()).toEqual([['ja-JP', 'やま']]);
+  await says(heard, 'なんて よむかな？', 'やま', 'やまのぼり', 'ふじさん');
   await page.locator('.panel .words button').first().click();
-  expect(await heard()).toEqual([['ja-JP', 'やまのぼり']]);
+  await says(heard, 'やまのぼり');
   await press(page, 'よむ');
-  expect(await heard()).toEqual([]); // 答えになるので読まない
+  await page.waitForTimeout(700);
+  expect(await heard()).toEqual(['これは なんて よむ？']); // 答えになるので、読みは言わない
+  const other = (await page.locator('.choice:not([aria-label="やま"])').first().getAttribute('aria-label'))!;
+  await press(page, other);
+  await says(heard, `「${other}」は これじゃ ないよ`, 'もういちど えらんでね');
   await press(page, 'やま');
-  await page.waitForTimeout(1100);
-  expect(await heard()).toEqual([['ja-JP', 'やま']]);
+  await says(heard, 'せいかい！', 'やま');
   await press(page, 'もどる');
+  await says(heard, 'どれに する？');
   await press(page, 'しぜんの よみかた クイズ');
-  expect(await heard()).toEqual([['ja-JP', await page.locator('.listen span').textContent()]]);
+  await says(heard, (await page.locator('.listen span').textContent())!, 'どの かんじかな？');
+});
+
+test('行を選ぶと行の名前を、シールちょうを開くと次のシールまでの回数を話す', async ({ page }) => {
+  const heard = await listen(page);
+  await seed(page, { stickers: ['hira-a'], randomRows: { hira: ['a'] } });
+  await page.goto('');
+  await press(page, /ランダムで/);
+  await says(heard, 'どこから だす？');
+  await page.locator('.chip').nth(1).click();
+  await says(heard, 'かぎょう');
+  await press(page, 'もどる');
+  await says(heard, 'ゆびで かこう！');
+  await press(page, 'シールちょう');
+  await says(heard, 'シールちょう', 'あと 10かいで シール！');
+  await press(page, 'うさぎ');
+  await says(heard, 'うさぎ');
 });
 
 async function openParents(page: Page): Promise<void> {

@@ -37,6 +37,7 @@ export function scriptToggle(app: App, onChange: () => void): HTMLElement {
             app.setScript(id);
             app.sound.tap();
             onChange();
+            void app.sound.speak(label);
           },
         },
         short,
@@ -46,12 +47,13 @@ export function scriptToggle(app: App, onChange: () => void): HTMLElement {
 }
 
 /** ひよこの一言と、大きなボタンだけの画面 */
-export function messageScreen(opts: {
+export function messageScreen(app: App, opts: {
   text: string[];
   button: string;
   go: () => void;
   back: () => void;
 }): Screen {
+  void app.sound.speak(opts.text);
   return {
     el: h(
       'main',

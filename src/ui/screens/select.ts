@@ -1,6 +1,7 @@
 import { backButton, type App, type Screen } from '../../app.ts';
 import { KANJI_ROWS } from '../../data/kanji.ts';
 import { rowsOf } from '../../data/rows.ts';
+import { TALK } from '../../data/talk.ts';
 import { h } from '../dom.ts';
 import { glyph } from '../glyph.ts';
 import { badge, markOf, scriptToggle } from './common.ts';
@@ -11,7 +12,8 @@ import { readingQuiz } from './quiz.ts';
 export function selectRow(app: App): Screen {
   const back = () => app.show(home);
   const kana = app.script === 'hira' || app.script === 'kata';
-  const title = kana ? 'どの ぎょうに する？' : 'どれに する？';
+  const title = kana ? TALK.whichRow : TALK.whichOne;
+  void app.sound.speak(title);
   const el = h(
     'main',
     { class: `select ${app.script}` },

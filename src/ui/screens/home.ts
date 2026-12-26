@@ -1,6 +1,7 @@
 import type { App, Screen } from '../../app.ts';
 import { stickerId } from '../../core/progress.ts';
 import { courseOf } from '../../data/rows.ts';
+import { TALK } from '../../data/talk.ts';
 import { chick } from '../chick.ts';
 import { h } from '../dom.ts';
 import { glyph } from '../glyph.ts';
@@ -33,7 +34,7 @@ export function home(app: App): Screen {
       { 'aria-label': 'ゆびで あいうえお' },
       ...sample.map((c, i) => h('span', { style: `color:${colors[i]}` }, glyph(c, 9))),
     ),
-    h('p', { class: 'lead' }, 'ゆびで かこう！'),
+    h('p', { class: 'lead' }, TALK.home),
     scriptToggle(app, () => app.show(home)),
     h(
       'div',
@@ -50,5 +51,6 @@ export function home(app: App): Screen {
     ),
     chick(),
   );
+  void app.sound.speak(TALK.home);
   return { el, back: null };
 }

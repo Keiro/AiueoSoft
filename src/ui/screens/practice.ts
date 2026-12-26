@@ -3,14 +3,15 @@ import { choicesFor } from '../../core/quiz.ts';
 import { infoOf } from '../../data/info.ts';
 import { directionHint, getKana } from '../../data/kana.ts';
 import { KANJI_ROWS, kanjiInfo } from '../../data/kanji.ts';
-import { ja, rowOf, scriptOf, SCRIPTS, speechOf, type Speech } from '../../data/rows.ts';
+import { rowOf, scriptOf, SCRIPTS, speechOf } from '../../data/rows.ts';
+import { AWARD, GOING, LOCKED, notThis, PRAISE, strokeLine, TALK, TROUBLE, untilLine } from '../../data/talk.ts';
 import { chick } from '../chick.ts';
 import { h } from '../dom.ts';
 import { glyph } from '../glyph.ts';
 import { infoCard, introPanel, quizPanel } from '../reading.ts';
-import { encourage, LOCKED, OPENED, partyPanel, picker, praiseFor, stampCount, untilLine } from '../party.ts';
+import { encourage, partyPanel, picker, praiseFor, stampCount } from '../party.ts';
 import { STICKERS, stickerArt } from '../stickers.ts';
-import { WritingPad, type Step, type Trouble } from '../writingPad.ts';
+import { WritingPad, type Step } from '../writingPad.ts';
 import { badge, confetti, gem, lock, type Mark } from './common.ts';
 import { result, type Finish } from './result.ts';
 
@@ -19,18 +20,6 @@ export interface Practice extends Finish {
   /** 上に文字を並べて、行き来できるようにする(ランダムでは次の文字を見せない) */
   tabs: boolean;
 }
-
-const TROUBLE: Record<Trouble, string> = {
-  start: 'ここから だよ',
-  reverse: 'はんたいむき だよ',
-  order: 'さきに こっちだよ',
-  lost: 'せんの うえを ゆっくりね',
-  shape: 'もういちど かいてみよう',
-  more: 'つづきを かいてね',
-};
-const PRAISE = ['よく できました', 'すごい！', 'じょうず！', 'やったね！', 'きれいに かけたね'];
-/** 「じぶんで」の途中、1画書けるたびのひとこと */
-const GOING = ['いいね！', 'その ちょうし！', 'じょうず！', 'ばっちり！'];
 
 type Stage = 'watch' | Step | 'read';
 const STAGES: Record<Stage, string> = { watch: 'みる', trace: 'なぞる', free: 'じぶんで', read: 'よむ' };
@@ -50,6 +39,8 @@ export const practice =
     let pending: string[] = [];
     /** 漢字の絵と読みを見せていて、まだ書きかたを見せていない */
     let introducing = false;
+    /** 文字を開いたとき、ひよこの言葉の前に読む、その文字の読み */
+    let lead: string[] = [];
     /** 今の「じぶんで」でつまずいた回数と、つづけて「じぶんで」で書けた回数 */
     let misses = 0;
     let streak = 0;
@@ -67,15 +58,14 @@ export const practice =
     /** 「じぶんで」は、その文字を「なぞる」で一度書けるまで選べない */
     const locked = () => !store.isCleared(char());
     const isLast = () => at === plan.chars.length - 1;
-    const speak = (speech: Speech) => sound.speak(speech);
-    const read = () => speak(speechOf(char()));
+    const speak = (texts: string | string[]) => void sound.speak(texts);
 
     const pad = new WritingPad({
       onWait: (i) => {
         if (step === 'watch' || step === 'read') return;
-        if (step === 'trace') return say(`${i + 1}かくめ だよ`, directionHint(strokes()[i]!.points));
-        if (i === 0) return say('1かくめ だよ', 'じぶんで かいてみよう');
-        say(pick(GOING), i === strokes().length - 1 ? 'さいごの 1かく だよ！' : `${i + 1}かくめ だよ`);
+        if (step === 'trace') return say(strokeLine(i + 1), directionHint(strokes()[i]!.points));
+        if (i === 0) return say(strokeLine(1), TALK.yourself);
+        say(pick(GOING), i === strokes().length - 1 ? TALK.lastStroke : strokeLine(i + 1));
       },
       onStroke: () => sound.stroke(),
       onMiss: (i, why, attempt) => {
@@ -114,8 +104,14 @@ export const practice =
       h('aside', {}, card, bubble, bird, steps, buttons),
     );
 
-    function say(...lines: string[]): void {
+    function show(...lines: string[]): void {
       bubble.replaceChildren(...lines.map((l) => h('span', {}, l)));
+    }
+    /** 吹き出しに出して、声でも読む */
+    function say(...lines: string[]): void {
+      show(...lines);
+      speak([...lead, ...lines]);
+      lead = [];
     }
 
     function drawProgress(): void {
@@ -165,8 +161,7 @@ export const practice =
       el.classList.toggle('with-info', !!info);
       card.replaceChildren(...(info ? [infoCard(info, speak)] : []));
       drawProgress();
-      begin(plan.start === 'free' && locked() ? 'trace' : plan.start);
-      read();
+      begin(plan.start === 'free' && locked() ? 'trace' : plan.start, info?.say ?? [speechOf(char())]);
     }
 
     /** 書く場所に面を重ねる。null なら、書く場所に戻す */
@@ -175,10 +170,10 @@ export const practice =
       el.classList.toggle('covered', !!panel);
     }
 
-    function begin(next: Stage): void {
+    function begin(next: Stage, reading: string[] = []): void {
       timers.forEach(clearTimeout);
       timers.clear();
-      showAward();
+      lead = reading;
       step = next;
       drawSteps();
       misses = 0;
@@ -187,10 +182,14 @@ export const practice =
       el.classList.remove('fever');
       cover(null);
       pad.load(char(), next === 'free' ? 'free' : 'trace', store.data.settings.level);
-      if (next === 'read') return askReading();
-      if (next === 'watch' && kanjiInfo(char())) return introduce();
-      drawButtons();
-      if (next === 'watch') void showDemo();
+      if (next === 'read') askReading();
+      else if (next === 'watch' && kanjiInfo(char())) introduce();
+      else {
+        drawButtons();
+        if (next === 'watch') void showDemo();
+      }
+      // シールの言葉が、画面の言葉に消されないよう、最後に見せる
+      showAward();
     }
 
     /** ボタンはいつも「つぎに すすむ」と「もういちど」の2つだけ。ready: 進むころあいなら光らせる */
@@ -224,27 +223,30 @@ export const practice =
     function again(): void {
       sound.tap();
       begin(step);
-      if (introducing) read();
     }
 
     /** 漢字は、絵と読みとことばを見てから、書きかたに進む */
     function introduce(): void {
       introducing = true;
-      cover(introPanel(char(), infoOf(char())!, speak));
-      say('なんて よむかな？', 'おすと よんでくれるよ');
+      const info = infoOf(char())!;
+      cover(introPanel(char(), info, speak));
+      show(TALK.howToRead, TALK.pushToHear);
+      speak([TALK.howToRead, ...info.say]);
+      lead = [];
       drawButtons(true);
     }
 
     async function showDemo(): Promise<void> {
-      say('よく みててね');
+      say(TALK.watch);
       const finished = await pad.demo();
       if (!alive || !finished) return;
       if (step === 'watch') begin('trace');
-      else say('さあ かいてみよう');
+      else say(TALK.yourTurn);
     }
 
     function complete(): void {
       const free = step === 'free';
+      let told: Promise<void>;
       if (free || !written.has(at)) written.set(at, free ? 'gem' : 'star');
       const first = free && !store.isMastered(char());
       const opened = locked();
@@ -253,28 +255,31 @@ export const practice =
       drawProgress();
       if (free) {
         streak++;
-        celebrate(praiseFor({ first, misses, streak }, pick), earned);
+        told = celebrate(praiseFor({ first, misses, streak }, pick), earned);
       } else {
         const praise = pick(PRAISE);
-        say(praise, ...(opened ? [OPENED] : []));
+        show(praise, ...(opened ? [TALK.opened] : []));
+        // 見せるシールがあるときは、短く切りあげる
+        told = sound.speak([speechOf(char()), praise, ...(opened && !pending.length ? [TALK.opened] : [])], 500);
         if (opened) {
           drawSteps();
           steps.querySelector('.free')!.classList.add('opened');
         }
         sound.success();
         confetti(el);
-        later(500, read);
       }
       bird.classList.add('hop');
       drawButtons(true);
-      if (pending.length) later(free ? 3000 : 1300, showAward);
+      if (!pending.length) return;
+      // ほめ言葉を読み終わってから見せる。その前に次へ進んだら、begin か forward が見せる
+      later(free ? 3000 : 1300, () => void told.then(() => alive && showAward()));
     }
 
     /** 「じぶんで」で書けたときの、大きなお祝い */
-    function celebrate({ shout, line }: { shout: string; line: string }, earned: string[]): void {
+    function celebrate({ shout, line }: { shout: string; line: string }, earned: string[]): Promise<void> {
       const left = store.untilMilestone;
       const full = earned.some((id) => STICKERS.find((x) => x.id === id)?.kind === 'milestone');
-      say(line, untilLine(left, full));
+      show(line, untilLine(left, full));
       const party = partyPanel(shout, full ? 10 : stampCount(store));
       stage.append(party);
       el.classList.add('fever');
@@ -283,12 +288,12 @@ export const practice =
       sound.applause();
       confetti(el, 70, 'jewel');
       later(700, () => confetti(el, 40, 'jewel'));
-      later(900, read);
       // お祝いのあとは、書いた字とお手本をゆっくり見比べられるようにする
       later(3600, () => {
         party.classList.add('calm');
         el.classList.remove('fever');
       });
+      return sound.speak([speechOf(char()), shout, ...(pending.length ? [] : [line, untilLine(left, full)])], 900);
     }
 
     /** 漢字を1回で読めたとき */
@@ -305,7 +310,7 @@ export const practice =
     function askReading(): void {
       const target = kanjiInfo(char())!;
       const near = KANJI_ROWS.find((r) => r.id === rowOf(char())!.row.id)!.items;
-      say('これは なんて よむ？');
+      say(TALK.readThis);
       drawButtons();
       cover(
         quizPanel({
@@ -314,12 +319,13 @@ export const practice =
           choices: choicesFor(target, near, ALL_KANJI),
           speak,
           onWrong: (k) => {
-            say(`「${k.say}」は これじゃ ないよ`, 'もういちど えらんでね');
+            say(notThis(k.say), TALK.again);
             sound.hint();
           },
           onRight: (first) => {
             bird.classList.add('hop');
-            say('せいかい！', target.say);
+            show(TALK.right, target.say);
+            speak([TALK.right, target.say]);
             if (first) {
               store.recordRead(char());
               reward();
@@ -327,7 +333,6 @@ export const practice =
               sound.success();
               confetti(el);
             }
-            later(900, () => speak(ja(target.say)));
             drawButtons(true);
           },
         }),
@@ -336,6 +341,7 @@ export const practice =
 
     /** まだ見せていないシールを、1枚ずつ見せる */
     function showAward(): boolean {
+      if (el.querySelector('.award')) return false; // 今のシールを閉じたときに、次を見せる
       const id = pending.shift();
       if (!id) return false;
       award(id);
@@ -346,9 +352,9 @@ export const practice =
       const { label, kind } = STICKERS.find((x) => x.id === id)!;
       const grand = kind !== 'friend';
       const title = {
-        friend: 'シールを もらったよ！',
-        treasure: 'とくべつな シールを もらったよ！',
-        milestone: `じぶんで ${id.replace('free-', '')}かい できた！ ごほうびシールだよ！`,
+        friend: AWARD.friend,
+        treasure: AWARD.treasure,
+        milestone: AWARD.milestone(Number(id.replace('free-', ''))),
       }[kind];
       const close = () => {
         sound.tap();
@@ -365,6 +371,7 @@ export const practice =
       if (grand) sound.grand();
       else sound.fanfare();
       if (kind === 'milestone') sound.applause(2.6);
+      speak([title, label]);
     }
 
     open(0);

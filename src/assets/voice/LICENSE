@@ -1,0 +1,16 @@
+このフォルダーの音声について
+============================
+
+日本語の声(kana.bin、kanji.bin、talk.bin、stickers.bin)
+  VOICEVOX:ずんだもん
+  VOICEVOX で作り、声の高さを変えたもの。
+  使うときは、次の規約に従い、「VOICEVOX:ずんだもん」のクレジットを入れてください。
+  - VOICEVOX ソフトウェア利用規約          https://voicevox.hiroshiba.jp/term/
+  - ずんだもん、四国めたんほか 音源利用規約  https://zunko.jp/con_ongen_kiyaku.html
+
+英語の声(letters.bin)
+  Kokoro-82M(Apache License 2.0)の声 af_heart で作ったもの。
+  https://huggingface.co/hexgrad/Kokoro-82M
+
+*.bin は MP3 をつなげたもの。どこにどの言葉が入っているかは index.json にある。
+作りかたは scripts/build-voice.ts、読みは data/voice.json。

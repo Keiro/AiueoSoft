@@ -1,5 +1,6 @@
 import type { Store } from '../core/progress.ts';
 import { MILESTONE_STEP } from '../core/progress.ts';
+import { BETTER, FIRST, HELPING, HINT, LOCKED, MADE_IT, NEAR, NEVER_GIVE_UP, PERFECT, PROUD, SHOUT, STREAKS, streakLine, TRY, untilLine } from '../data/talk.ts';
 import { chick } from './chick.ts';
 import { art, h } from './dom.ts';
 import { GEM } from './treasures.ts';
@@ -14,13 +15,6 @@ export function picker(): (words: readonly string[]) => string {
   };
 }
 
-/** 「じぶんで」で書けたときの大きなほめ言葉 */
-const SHOUT = ['すごーい！', 'てんさい！', 'だいせいこう！', 'さいこう！', 'かっこいい！', 'ブラボー！'];
-const PERFECT = ['パーフェクト！', 'かんぺき！', 'はなまる！', 'おみごと！'];
-const PROUD = ['じぶんで かけたね！', 'きらきらの じ だね！', 'みんなに みせたいね！', 'びっくり！ じょうず！', 'もじ はかせ だね！'];
-const FIRST = ['はじめて かけたね！', 'また ひとつ ふえたね！'];
-const NEVER_GIVE_UP = ['あきらめなくて えらい！', 'なんども がんばったね！', 'がんばって かっこいい！'];
-
 export interface Feat {
   /** この文字を「じぶんで」で書けたのが初めてか */
   first: boolean;
@@ -32,8 +26,8 @@ export interface Feat {
 
 export function praiseFor({ first, misses, streak }: Feat, pick: (words: readonly string[]) => string): { shout: string; line: string } {
   const line = pick(misses > 0 ? NEVER_GIVE_UP : first ? FIRST : PROUD);
-  if (streak === 3 || (streak > 0 && streak % 5 === 0)) return { shout: `${streak}かい れんぞく！`, line };
-  return { shout: misses > 0 ? 'できたー！' : pick([...SHOUT, ...PERFECT]), line };
+  if (STREAKS.includes(streak)) return { shout: streakLine(streak), line };
+  return { shout: misses > 0 ? MADE_IT : pick([...SHOUT, ...PERFECT]), line };
 }
 
 export interface Miss {
@@ -46,25 +40,11 @@ export interface Miss {
   near: boolean;
 }
 
-const BETTER = ['さっきより じょうずだよ！', 'どんどん うまく なってる！'];
-const NEAR = ['おしい！ あと ちょっと！', 'いい せん いってる！'];
-const TRY = ['ナイス チャレンジ！', 'だいじょうぶ、できるよ！', 'その ちょうせん、すごい！'];
-const HINT = { start: 'ここから だよ', lost: 'もう いっかい いこう！', reverse: 'むきを かえて みよう', order: 'さきに こっちだよ', shape: 'もう いっかい いこう！' };
-
 /** うまくいかなかったときの励まし。「じょうずになった」「おしい」は、本当にそうだったときだけ言う */
 export function encourage({ why, count, better, near }: Miss, pick: (words: readonly string[]) => string): [string, string] {
-  if (count % 3 === 0) return ['ひよこも てつだうよ！', 'うすい せんを なぞってね'];
+  if (count % 3 === 0) return HELPING;
   return [pick(better ? BETTER : near && why === 'shape' ? NEAR : TRY), HINT[why]];
 }
-
-/** ほめ言葉の下に出す、次のごほうびシールまでの回数。full: ちょうど、もらえた */
-export const untilLine = (left: number | null, full: boolean): string =>
-  full ? 'スタンプ いっぱい！' : left === null ? 'ほうせきを もらったよ' : `あと ${left}かいで シール！`;
-
-/** まだ「なぞる」で書けていない文字で、「じぶんで」に進もうとしたとき */
-export const LOCKED: [string, string] = ['まずは なぞって みよう！', 'かけたら じぶんで だよ'];
-/** 「なぞる」で書けて、「じぶんで」が選べるようになったとき */
-export const OPENED = 'じぶんでも できるよ！';
 
 /** 吹き出しに出る言葉のすべて(画面のはみ出しを確かめるテストで使う) */
 export const LINES: [string, string][] = [

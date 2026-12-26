@@ -1,4 +1,5 @@
 import type { ScreenFactory } from '../../app.ts';
+import { TALK } from '../../data/talk.ts';
 import { chick } from '../chick.ts';
 import { h } from '../dom.ts';
 import { glyph } from '../glyph.ts';
@@ -19,7 +20,7 @@ export const result =
     const el = h(
       'main',
       { class: 'result' },
-      h('h2', {}, 'できたね！'),
+      h('h2', {}, TALK.finished),
       h(
         'div',
         { class: 'written' },
@@ -38,5 +39,6 @@ export const result =
     );
     confetti(el, 60);
     app.sound.fanfare();
+    void app.sound.speak(TALK.finished, 700);
     return { el, back: plan.back };
   };

@@ -1,5 +1,6 @@
 import { backButton, type App, type Screen } from '../../app.ts';
-import { rowsOf } from '../../data/rows.ts';
+import { rowsOf, rowSpeech } from '../../data/rows.ts';
+import { TALK } from '../../data/talk.ts';
 import { h } from '../dom.ts';
 import { glyph } from '../glyph.ts';
 import { scriptToggle } from './common.ts';
@@ -24,6 +25,7 @@ export function randomRange(app: App): Screen {
           if (chosen.has(row.id)) chosen.delete(row.id);
           else chosen.add(row.id);
           update();
+          if (chosen.has(row.id)) void app.sound.speak(rowSpeech(app.script, row));
         },
       },
       glyph(row.chars[0]!, 9),
@@ -59,12 +61,13 @@ export function randomRange(app: App): Screen {
     app.store.save();
   }
   show();
+  void app.sound.speak(TALK.whereFrom);
 
   return {
     el: h(
       'main',
       { class: `range ${app.script}` },
-      h('header', {}, backButton(back), h('h2', {}, 'どこから だす？'), scriptToggle(app, () => app.show(randomRange))),
+      h('header', {}, backButton(back), h('h2', {}, TALK.whereFrom), scriptToggle(app, () => app.show(randomRange))),
       h('div', { class: 'chips' }, ...chips),
       h('div', { class: 'actions' }, all, go),
     ),

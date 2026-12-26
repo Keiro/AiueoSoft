@@ -2,6 +2,7 @@ import type { App } from '../../app.ts';
 import { isNameChar } from '../../data/kana.ts';
 import { KANJI_ROWS } from '../../data/kanji.ts';
 import { rowsOf, type Row } from '../../data/rows.ts';
+import { NO_NAME, NO_WEAK } from '../../data/talk.ts';
 import { messageScreen } from './common.ts';
 import { home } from './home.ts';
 import { practice } from './practice.ts';
@@ -49,9 +50,9 @@ export function startWeak(app: App): void {
   const back = () => app.show(home);
   const chars = app.store.weakChars();
   if (chars.length === 0) {
-    app.show(() =>
-      messageScreen({
-        text: ['にがてな もじは', 'いまは ないよ！'],
+    app.show((a) =>
+      messageScreen(a, {
+        text: NO_WEAK,
         button: 'ランダムで かく',
         go: () => app.show(randomRange),
         back,
@@ -67,9 +68,9 @@ export function startName(app: App): void {
   const back = () => app.show(home);
   const chars = [...app.store.data.name].filter(isNameChar);
   if (chars.length === 0) {
-    app.show(() =>
-      messageScreen({
-        text: ['おうちの ひとに', 'なまえを いれて もらってね'],
+    app.show((a) =>
+      messageScreen(a, {
+        text: NO_NAME,
         button: 'もどる',
         go: back,
         back,

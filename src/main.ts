@@ -16,3 +16,4 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 void navigator.storage?.persist?.().catch(() => false);
 
 app.show(home);
+app.sound.preload();

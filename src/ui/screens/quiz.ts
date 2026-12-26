@@ -2,7 +2,8 @@ import { backButton, type App, type ScreenFactory } from '../../app.ts';
 import { shuffle } from '../../core/picker.ts';
 import { choicesFor } from '../../core/quiz.ts';
 import { KANJI_ROWS, type KanjiRow } from '../../data/kanji.ts';
-import { ja, rowsOf } from '../../data/rows.ts';
+import { rowsOf } from '../../data/rows.ts';
+import { TALK, thatIs } from '../../data/talk.ts';
 import { chick } from '../chick.ts';
 import { h } from '../dom.ts';
 import { quizPanel } from '../reading.ts';
@@ -28,7 +29,12 @@ export const readingQuiz =
     const bird = chick();
     const buttons = h('div', { class: 'buttons' });
     const stage = h('div', { class: 'stage' });
-    const say = (...lines: string[]) => bubble.replaceChildren(...lines.map((l) => h('span', {}, l)));
+    const show = (...lines: string[]) => bubble.replaceChildren(...lines.map((l) => h('span', {}, l)));
+    /** 吹き出しに出して、声でも読む */
+    const say = (...lines: string[]) => {
+      show(...lines);
+      void sound.speak(lines);
+    };
     const el = h(
       'main',
       { class: `practice kanji quizzing${store.data.settings.leftHanded ? ' left' : ''}` },
@@ -68,25 +74,24 @@ export const readingQuiz =
       drawDots();
       bird.classList.remove('hop', 'crowned');
       drawNext(false);
-      say('どの かんじかな？');
-      sound.speak(ja(target.say));
+      show(TALK.whichKanji);
+      void sound.speak([target.say, TALK.whichKanji]);
       stage.replaceChildren(
         quizPanel({
           kind: 'pick',
           target,
           choices: choicesFor(target, row.items, ALL),
-          speak: (s) => sound.speak(s),
+          speak: (text) => void sound.speak(text),
           onWrong: (k) => {
-            say(`それは「${k.say}」`, 'もういちど えらんでね');
+            say(thatIs(k.say), TALK.again);
             sound.hint();
-            sound.speak(ja(k.say));
           },
           onRight: (first) => {
             marks.set(at, first ? 'gem' : 'star');
             if (first) store.recordRead(target.char);
             drawDots();
             bird.classList.add('hop', ...(first ? ['crowned'] : []));
-            say('せいかい！', first ? 'ほうせきを もらったよ' : 'よく できました');
+            say(TALK.right, first ? TALK.gotGem : TALK.wellDone);
             if (first) sound.sparkle();
             else sound.success();
             confetti(el, 30, first ? 'jewel' : 'paper');

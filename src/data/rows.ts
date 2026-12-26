@@ -83,32 +83,25 @@ export function rowOf(char: string): { row: Row; script: Script } | null {
   return row ? { row, script } : null;
 }
 
-/** 「ひ。おひさま」の「ひ」のような1文字だけの言葉を、カタカナにする(助詞などと読まれないように) */
-export const voiced = (text: string) =>
-  text.replace(/(^|[。、])([ぁ-ん])(?=$|[。、])/g, (_, before: string, c: string) => before + toKatakana(c));
+/** 声を引く見出し。1文字の言葉は、ひらがなとカタカナで同じ声を使う */
+export const soundKey = (text: string) => (text.length === 1 ? toKatakana(text) : text);
 
 const SMALL = 'ァィゥェォッャュョ';
 
-/** 読みあげる言葉と、どちらの声で読むか */
-export interface Speech {
-  text: string;
-  lang: 'ja' | 'en';
-}
-export const ja = (text: string): Speech => ({ text, lang: 'ja' });
-
-/** 文字の読み。英字は英語の声で読む */
-export function speechOf(char: string): Speech {
+/** 文字の読み。英字は、英語の声の見出し(「A.」)にする */
+export function speechOf(char: string): string {
   const script = scriptOf(char);
-  // 「A」だけだと「capital A」と読む声があるので、点をつけて文字の名前だけにする
-  if (script === 'upper' || script === 'lower') return { text: `${char.toUpperCase()}.`, lang: 'en' };
-  return ja(kanaReading(char));
-}
-
-/** 「は」「へ」が助詞として読まれないようカタカナで渡す。 */
-function kanaReading(char: string): string {
-  if (kanjiInfo(char)) return voiced(kanjiInfo(char)!.say);
+  if (script === 'upper' || script === 'lower') return `${char.toUpperCase()}.`;
+  const kanji = kanjiInfo(char);
+  if (kanji) return soundKey(kanji.say);
   if (char === 'ー') return 'のばす ぼう';
   const kata = toKatakana(char);
   if (!SMALL.includes(kata)) return kata;
   return `ちいさい ${String.fromCodePoint(kata.codePointAt(0)! + 1)}`;
+}
+
+/** 行の名前の読み。英字の行は「A〜E」なので、はじめの文字を読む。カタカナの行は、ひらがなの行と同じ声を使う */
+export function rowSpeech(script: Script, { id, title, chars }: Row): string {
+  if (script === 'upper' || script === 'lower') return speechOf(chars[0]!);
+  return script === 'kata' ? rowsOf('hira').find((r) => r.id === id)!.title : title;
 }

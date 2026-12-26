@@ -1,6 +1,6 @@
 {
   "name": "aiueo-soft",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -14,6 +14,7 @@
     "e2e": "playwright test",
     "data": "node scripts/build-strokes.ts",
     "font": "node scripts/build-font.ts",
+    "voice": "node scripts/build-voice.ts",
     "icons": "node scripts/build-icons.ts"
   },
   "devDependencies": {

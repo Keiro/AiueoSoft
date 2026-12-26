@@ -60,22 +60,38 @@ export async function seed(page: Page, data: object): Promise<void> {
 export const traced = (chars: string) =>
   Object.fromEntries([...chars].map((c) => [c, { plays: 1, cleared: true, frees: 0, reads: 0, misses: [], lastPlayed: '' }]));
 
-/** 読みあげを鳴らさずに記録する。返す関数は、前に呼んでから読まれたものを [言語, 言葉] で返す */
-export async function listen(page: Page): Promise<() => Promise<[string, string][]>> {
+/** 音声データの目印。ページの中と同じ計算をする */
+const markOf = (bytes: Uint8Array) => `${bytes.length}:${bytes.reduce((a, b) => (Math.imul(a, 31) + b) | 0, 7)}`;
+const voices = (() => {
+  const at = (file: string) => readFileSync(new URL(`../src/assets/voice/${file}`, import.meta.url));
+  const index: Record<string, [string, number, number]> = JSON.parse(at('index.json').toString());
+  const packs = new Map([...new Set(Object.values(index).map(([p]) => p))].map((p) => [p, at(`${p}.bin`)]));
+  return new Map(Object.entries(index).map(([text, [pack, from, length]]) => [markOf(packs.get(pack)!.subarray(from, from + length)), text]));
+})();
+
+/** 鳴った声を、音声データから言葉に戻して記録する。声は一瞬で終わらせる。返す関数は、前に呼んでから鳴ったものを返す */
+export async function listen(page: Page): Promise<() => Promise<string[]>> {
   await page.addInitScript(() => {
-    const log: [string, string][] = [];
-    const engine = {
-      speaking: false, pending: false, getVoices: () => [], cancel() {},
-      speak(u: SpeechSynthesisUtterance) {
-        log.push([u.lang, u.text]);
-        u.onstart?.({} as SpeechSynthesisEvent);
-        u.onend?.({} as SpeechSynthesisEvent);
-      },
+    const log: string[] = [];
+    const marks = new WeakMap<AudioBuffer, string>();
+    AudioContext.prototype.decodeAudioData = async function (this: AudioContext, data: ArrayBuffer) {
+      const bytes = new Uint8Array(data);
+      const buffer = this.createBuffer(1, 100, 24000);
+      marks.set(buffer, `${bytes.length}:${bytes.reduce((a, b) => (Math.imul(a, 31) + b) | 0, 7)}`);
+      return buffer;
     };
-    Object.defineProperty(window, 'speechSynthesis', { value: engine });
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      const mark = this.buffer && marks.get(this.buffer);
+      if (mark) log.push(mark);
+      start.apply(this, args);
+    };
     Object.assign(window, { heard: () => log.splice(0) });
   });
-  return () => page.evaluate(() => (window as unknown as { heard: () => [string, string][] }).heard());
+  page.on('console', (m) => {
+    if (m.text().startsWith('声がありません')) throw new Error(m.text());
+  });
+  return async () => (await page.evaluate(() => (window as unknown as { heard: () => string[] }).heard())).map((m) => voices.get(m) ?? `知らない声 ${m}`);
 }
 
 export const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('aiueo-soft') ?? '{}'));

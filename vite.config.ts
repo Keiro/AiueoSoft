@@ -12,7 +12,7 @@ export default defineConfig({
       // 新しい版が届いても、書いている途中で画面を読み込み直さない(次に開いたときに変わる)
       injectRegister: 'script-defer',
       includeAssets: ['icons/icon.svg', 'icons/apple-touch-icon.png'],
-      workbox: { globPatterns: ['**/*.{js,css,html,woff2,svg,png}'], cleanupOutdatedCaches: true },
+      workbox: { globPatterns: ['**/*.{js,css,html,woff2,svg,png,bin}'], maximumFileSizeToCacheInBytes: 4 * 1024 * 1024, cleanupOutdatedCaches: true },
       manifest: {
         id: './',
         name: 'ゆびで あいうえお',

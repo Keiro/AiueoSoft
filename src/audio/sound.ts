@@ -1,109 +1,118 @@
+import index from '../assets/voice/index.json';
 import type { Settings } from '../core/progress.ts';
-import { voiced, type Speech } from '../data/rows.ts';
+import { soundKey } from '../data/rows.ts';
 
-/** 読みあげを中止してから次を頼むまでにあける時間。すぐに頼むと、声が出ないまま消えることがある */
-const REST = 120;
-/** 頼んでもこの時間内に声が始まらなければ、やり直す */
-const LATE = 1500;
-const TRIES = 3;
+/** 言葉 → 声の入っているファイルと、その中の場所(scripts/build-voice.ts で作る) */
+const CLIPS = index as unknown as Record<string, [pack: string, from: number, length: number]>;
+const FILES = import.meta.glob<string>('../assets/voice/*.bin', { query: '?url', import: 'default', eager: true });
+/** つづけて読むときの、言葉と言葉の間(ミリ秒) */
+const GAP = 180;
 
-const VOICES = {
-  ja: { lang: 'ja-JP', match: /^(ja|jpn)([-_]|$)/i, rate: 0.9, pitch: 1.2 },
-  en: { lang: 'en-US', match: /^(en|eng)[-_]US/i, rate: 0.85, pitch: 1.1 },
-};
-/** Apple の機器の英語には、ロボット声や鈴の音の声も並ぶので、ふつうの声を名前で選ぶ */
-const NATURAL = /^(Samantha|Ava|Allison|Susan|Zoe|Nicky|Joelle|Noelle)\b/;
+const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
-function voiceOf(lang: Speech['lang']): SpeechSynthesisVoice | undefined {
-  const list = speechSynthesis.getVoices().filter((v) => VOICES[lang].match.test(v.lang));
-  // 英語でほかの声しかなければ、選ばずに機器に任せる
-  if (lang === 'en') return list.find((v) => NATURAL.test(v.name));
-  // 通信なしで使える声を優先する
-  return list.find((v) => v.localService) ?? list[0];
-}
-
-/** 読みあげ(端末の日本語と英語の音声)と効果音(その場で合成)。どちらも使えない端末では黙って飛ばす。 */
+/** 読みあげ(先に作っておいた、ひよこの声と英語の声)と効果音(その場で合成)。どちらも使えない端末では黙って飛ばす。 */
 export class Sound {
   private ctx: AudioContext | null = null;
-  /** 再生中に破棄されて途切れるのを防ぐため、参照を持っておく */
-  private current: SpeechSynthesisUtterance | null = null;
-  /** 次に頼む時刻まで待つタイマーと、声が始まるかを見張るタイマー */
-  private timer = 0;
-  /** 最後に読みあげを中止した時刻 */
-  private stopped = -Infinity;
+  /** 効果音の出口。ひよこが話している間は小さくする */
+  private effects: GainNode | null = null;
+  private readonly packs = new Map<string, Promise<ArrayBuffer | null>>();
+  /** 今鳴っている声 */
+  private voice: { source: AudioBufferSourceNode; amp: GainNode } | null = null;
+  /** 読みあげを頼まれるか止められるたびに増やす。待っている間に変わっていたら、前の読みあげはやめる */
+  private turn = 0;
   private readonly settings: () => Settings;
 
   constructor(settings: () => Settings) {
     this.settings = settings;
-    // 声の一覧は、一度たずねてから読みこまれる機器がある
-    if ('speechSynthesis' in window) speechSynthesis.getVoices();
   }
 
   /** iPad などは、最初に触ったときに呼ばないと音が出ない。 */
   unlock(): void {
     try {
-      this.ctx ??= new AudioContext();
+      if (!this.ctx) {
+        this.ctx = new AudioContext();
+        this.effects = this.ctx.createGain();
+        this.effects.connect(this.ctx.destination);
+      }
       if (this.ctx.state !== 'running') void this.ctx.resume();
     } catch {
       this.ctx = null;
     }
   }
 
+  /** 声のファイルを先に読みこんでおく */
+  preload(): void {
+    for (const pack of new Set(Object.values(CLIPS).map(([p]) => p))) void this.load(pack);
+  }
+
   /**
-   * 読みあげる。前の読みあげが残っていれば、止めてから読む。
-   * 声が多いとうるさいので、使うのは「文字の読み」「クイズの問題と答え」「押して聞くもの」だけにする。
+   * 言葉を順に読みあげる。前の読みあげが残っていれば、止めてから読む。
+   * after: 効果音と重ならないように、読みはじめを遅らせる時間。読み終わるか、途中で止められたら終わる。
    */
-  speak({ text, lang }: Speech): void {
+  async speak(texts: string | readonly string[], after = 0): Promise<void> {
     this.hush();
-    if (!this.settings().voice || !('speechSynthesis' in window)) return;
-    this.say({ text: lang === 'ja' ? voiced(text) : text, lang }, 1);
+    const { ctx, turn } = this;
+    // まだ一度も触っていなければ、音は出せない
+    if (!ctx || !this.settings().voice) return;
+    const clips = [texts].flat().map((text) => this.clip(ctx, text));
+    if (after) await wait(after);
+    for (const next of clips) {
+      const buffer = await next;
+      if (turn !== this.turn) return;
+      if (!buffer) continue;
+      const source = ctx.createBufferSource();
+      const amp = ctx.createGain();
+      source.buffer = buffer;
+      source.connect(amp).connect(ctx.destination);
+      source.start();
+      this.voice = { source, amp };
+      this.soften(true);
+      // 画面が隠れるなどで音が止まっても先に進めるよう、鳴り終わりの知らせではなく長さで待つ
+      await wait(buffer.duration * 1000 + GAP);
+      if (turn !== this.turn) return;
+    }
+    this.voice = null;
+    this.soften(false);
   }
 
   hush(): void {
-    clearTimeout(this.timer);
-    this.current = null;
-    if (!('speechSynthesis' in window)) return;
-    if (!speechSynthesis.speaking && !speechSynthesis.pending) return;
-    speechSynthesis.cancel();
-    this.stopped = performance.now();
+    this.turn++;
+    if (!this.voice || !this.ctx) return;
+    const { source, amp } = this.voice;
+    this.voice = null;
+    this.soften(false);
+    // 急に切ると「プツッ」と鳴るので、すばやく小さくしてから止める
+    amp.gain.setTargetAtTime(0, this.ctx.currentTime, 0.015);
+    source.stop(this.ctx.currentTime + 0.08);
   }
 
-  private say(speech: Speech, attempt: number): void {
-    // iPad では、最初の1回は触った処理の中で頼まないと声が出ない。待つ必要がなければ、その場で頼む
-    const rest = this.stopped + REST - performance.now();
-    if (rest > 0) {
-      this.timer = window.setTimeout(() => this.say(speech, attempt), rest);
-      return;
+  private soften(on: boolean): void {
+    // 1画書けたときの短い音まで消さないよう、少しずつ小さくする
+    this.effects?.gain.setTargetAtTime(on ? 0.4 : 1, this.ctx!.currentTime, 0.1);
+  }
+
+  private load(pack: string): Promise<ArrayBuffer | null> {
+    const known = this.packs.get(pack);
+    if (known) return known;
+    const loading = fetch(FILES[`../assets/voice/${pack}.bin`]!)
+      .then((res) => (res.ok ? res.arrayBuffer() : null), () => null)
+      .then((data) => {
+        if (!data) this.packs.delete(pack); // 通信が戻ったら、次に読むときにやり直す
+        return data;
+      });
+    this.packs.set(pack, loading);
+    return loading;
+  }
+
+  private async clip(ctx: AudioContext, text: string): Promise<AudioBuffer | null> {
+    const at = CLIPS[soundKey(text)];
+    if (!at) {
+      console.warn(`声がありません: ${text}`);
+      return null;
     }
-    const { lang, rate, pitch } = VOICES[speech.lang];
-    const u = new SpeechSynthesisUtterance(speech.text);
-    // 声の一覧になくても、言語を指定すれば読める機器がある(iPad など)ので、あきらめずに頼む
-    u.lang = lang;
-    const voice = voiceOf(speech.lang);
-    // 選んだ声がうまく動かない機器もあるので、やり直しの最後は機器に任せる
-    if (voice && attempt < TRIES) u.voice = voice;
-    u.rate = rate;
-    u.pitch = pitch;
-    this.current = u;
-    const again = () => {
-      if (this.current !== u) return; // もう次の読みあげに変わっている
-      this.hush();
-      if (attempt < TRIES) this.say(speech, attempt + 1);
-    };
-    let started = false;
-    u.onstart = () => {
-      started = true;
-      if (this.current === u) clearTimeout(this.timer);
-    };
-    u.onend = () => {
-      if (!started) again();
-      else if (this.current === u) this.current = null;
-    };
-    u.onerror = () => {
-      if (!started) again();
-    };
-    if (attempt < TRIES) this.timer = window.setTimeout(again, LATE);
-    speechSynthesis.speak(u);
+    const [pack, from, length] = at;
+    const data = await this.load(pack);
+    return data && ctx.decodeAudioData(data.slice(from, from + length)).catch(() => null);
   }
 
   tap = () => this.play([[660, 0, 0.07]], 'sine', 0.12);
@@ -139,7 +148,7 @@ export class Sound {
     band.frequency.value = 1700;
     band.Q.value = 0.7;
     amp.gain.value = 0.35;
-    src.connect(band).connect(amp).connect(ctx.destination);
+    src.connect(band).connect(amp).connect(this.effects!);
     src.start();
   }
   /** 特別なシールをもらったとき */
@@ -158,7 +167,7 @@ export class Sound {
       amp.gain.setValueAtTime(0, t);
       amp.gain.linearRampToValueAtTime(gain, t + 0.012);
       amp.gain.exponentialRampToValueAtTime(0.001, t + length);
-      osc.connect(amp).connect(ctx.destination);
+      osc.connect(amp).connect(this.effects!);
       osc.start(t);
       osc.stop(t + length + 0.02);
     }
