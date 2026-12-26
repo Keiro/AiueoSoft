@@ -27,7 +27,7 @@ npm run e2e        # 画面のテスト(先に build が必要。初回は npx p
 
 ## 公開
 
-公開ページ: https://fuzz-adachi.github.io/AiueoSoft/
+公開ページ: https://keiro.github.io/AiueoSoft/
 
 `main` に push すると、GitHub Actions がテストのあと GitHub Pages に公開します。リポジトリを非公開にしている間は、テストだけを行います。
 

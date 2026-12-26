@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { drag, listen, press, saved, seed, strokesOf, swipe, traced, write } from './helpers.ts';
 
 test.beforeEach(({ page }) => {
@@ -134,7 +134,7 @@ test('おうちのひとの画面は長押しで開き、名前を入れると�
   await page.mouse.up();
   const input = page.getByLabel(/お子さんの名前/);
   await input.fill('花子');
-  await expect(page.locator('small.warn')).toContainText('花子');
+  await expect(page.locator('small.warn').first()).toContainText('花子');
   await input.fill('ガく ょ');
   await press(page, 'しっかり');
   expect(await saved(page)).toMatchObject({ name: 'ガく ょ', settings: { level: 'strict' } });
@@ -519,4 +519,42 @@ test('漢字は読みだけを読み、ことばは押したときに読む。�
   await press(page, 'もどる');
   await press(page, 'しぜんの よみかた クイズ');
   expect(await heard()).toEqual([['ja-JP', await page.locator('.listen span').textContent()]]);
+});
+
+async function openParents(page: Page): Promise<void> {
+  const box = (await page.locator('.hold').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect(page.getByRole('heading', { name: 'おうちのひと' })).toBeVisible({ timeout: 5000 });
+  await page.mouse.up();
+}
+
+test('ひっこしコードで、別の機器に記録とシールを移せる', async ({ page, browser, contextOptions, baseURL }) => {
+  await seed(page, { name: 'はなこ', kana: { ...traced('あいうえ'), お: { plays: 4, cleared: true, frees: 3, reads: 0, misses: [1], lastPlayed: '2026-12-26' } }, stickers: ['hira-a'], gems: 3, settings: { level: 'gentle' } });
+  await page.goto('');
+  await openParents(page);
+  await press(page, 'ひっこしコードを作る');
+  const box = page.getByLabel('ひっこしコード', { exact: true });
+  await expect(box).toHaveValue(/^AIUEO1-/);
+  const code = await box.inputValue();
+
+  const other = await (await browser.newContext({ ...contextOptions, baseURL })).newPage();
+  await seed(other, { kana: traced('か'), stickers: ['kata-a'] });
+  await other.goto('');
+  await openParents(other);
+  const field = other.getByLabel('ひっこしコードを貼りつける欄');
+  // 貼りつけに要る長押しメニューは、入力欄でだけ出せる
+  const menu = (selector: string) => other.locator(selector).first().evaluate((el) => el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+  expect(await menu('h2')).toBe(false);
+  expect(await menu('textarea[placeholder]')).toBe(true);
+  await field.fill(code.slice(0, -10));
+  await press(other, '記録をとりこむ');
+  await expect(other.locator('small.warn')).toContainText('コードを読めませんでした');
+  await field.fill(code);
+  await press(other, '記録をとりこむ');
+  await expect(other.locator('.tip.done')).toHaveText('記録をとりこみました。書けた文字 6、シール 2枚、宝石 3こ になりました。');
+  await expect(other.getByLabel(/お子さんの名前/)).toHaveValue('はなこ');
+  await other.reload();
+  expect(await saved(other)).toMatchObject({ name: 'はなこ', gems: 3, stickers: ['kata-a', 'hira-a'], settings: { level: 'gentle' }, kana: { お: { plays: 4, frees: 3 }, か: { cleared: true } } });
+  await other.context().close();
 });

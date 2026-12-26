@@ -1,5 +1,6 @@
 import { backButton, type App, type Screen } from '../../app.ts';
 import type { Settings } from '../../core/progress.ts';
+import { exportCode, importCode, mergeSave } from '../../core/transfer.ts';
 import { getKana, isNameChar } from '../../data/kana.ts';
 import { COURSES, allChars, type Script } from '../../data/rows.ts';
 import { h } from '../dom.ts';
@@ -8,8 +9,11 @@ import { gem } from './common.ts';
 import { home } from './home.ts';
 
 const NAME_MAX = 12;
+/** 公開ページ。ほかのアドレスで開かれたら、引っこしを案内する */
+const HOME_URL = 'https://keiro.github.io/AiueoSoft/';
 
-export function parents(app: App): Screen {
+/** notice: 開いたときに、いちばん上に出す知らせ */
+export function parents(app: App, notice = ''): Screen {
   const { store } = app;
   const back = () => app.show(home);
 
@@ -89,6 +93,36 @@ export function parents(app: App): Screen {
     erase.textContent = '消しました';
   } }, '記録とシールと宝石を消す');
 
+  const code = h('textarea', { class: 'code', readonly: true, rows: 4, 'aria-label': 'ひっこしコード', onclick: () => code.select() });
+  const copied = h('small', { 'aria-live': 'polite' });
+  const copy = h('button', { class: 'opt', onclick: async () => {
+    code.select();
+    // 古い端末などで断られたら、選んだ文字を写す昔の方法を使う
+    const ok = await navigator.clipboard?.writeText(code.value).then(() => true, () => false) || document.execCommand('copy');
+    copied.textContent = ok ? 'コピーしました。移す先で「おうちのひと」の画面を開き、「2. 移す先で」の欄に貼りつけてください。' : 'コピーできませんでした。コードを長押しして、コピーしてください。';
+  } }, 'コードをコピーする');
+  const made = h('div', { hidden: true }, code, copy, copied);
+  const make = h('button', { class: 'opt', onclick: async () => {
+    code.value = await exportCode(store.data);
+    copied.textContent = '';
+    made.hidden = false;
+  } }, 'ひっこしコードを作る');
+
+  const pasted = h('textarea', { class: 'code', rows: 4, 'aria-label': 'ひっこしコードを貼りつける欄', placeholder: 'AIUEO1- で始まるコードを、ここに貼りつけます', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+  const failed = h('small', { class: 'warn', 'aria-live': 'polite' });
+  const take = h('button', { class: 'opt', onclick: async () => {
+    const theirs = await importCode(pasted.value);
+    if (!theirs) {
+      failed.textContent = 'コードを読めませんでした。「AIUEO1-」から最後まで、全部コピーできているか確かめてください。';
+      return;
+    }
+    store.data = mergeSave(store.data, theirs);
+    store.save();
+    const { kana, stickers, gems } = store.data;
+    app.show((a) => parents(a, `記録をとりこみました。書けた文字 ${Object.values(kana).filter((r) => r.cleared).length}、シール ${stickers.length}枚、宝石 ${gems}こ になりました。`));
+  } }, '記録をとりこむ');
+
+  const moved = location.protocol === 'https:' && !location.href.startsWith(HOME_URL);
   const installed = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 
   return {
@@ -96,7 +130,9 @@ export function parents(app: App): Screen {
       'main',
       { class: 'parents' },
       h('header', {}, backButton(back), h('h2', {}, 'おうちのひと')),
-      installed ? null : h('p', { class: 'tip' }, 'ホーム画面(Macでは Dock)に追加すると、通信なしで全画面で使えます。iPadでは記録が引き継がれないため、練習を始める前に追加してください。'),
+      notice ? h('p', { class: 'tip done', role: 'status' }, notice) : null,
+      moved ? h('p', { class: 'tip' }, 'このソフトは、新しいページに引っこしました: ', h('a', { href: HOME_URL }, HOME_URL), '。下の「記録のひっこし」でコードを作ってコピーし、新しいページをホーム画面に追加してから、新しいアイコンの「おうちのひと」の画面で貼りつけてください。') : null,
+      installed || moved ? null : h('p', { class: 'tip' }, 'ホーム画面(Macでは Dock)に追加すると、通信なしで全画面で使えます。iPadでは記録が引き継がれないため、練習を始める前に追加してください。'),
       h('section', {}, h('h3', {}, '名前'), h('label', { class: 'name', for: 'child-name' }, 'お子さんの名前(ひらがな・カタカナ)'), nameInput, nameNote),
       h('section', {}, h('h3', {}, '設定'),
         choice('はんていのきびしさ', 'level', [['gentle', 'もっとやさしい'], ['easy', 'やさしい'], ['normal', 'ふつう'], ['strict', 'しっかり']], '年長くらいまでは「やさしい」、小学生は「ふつう」が目安です。「じぶんで」がなかなか合格にならないときは「もっとやさしい」にしてください'),
@@ -106,6 +142,10 @@ export function parents(app: App): Screen {
         choice('効果音', 'sound', [[true, 'オン'], [false, 'オフ']]),
         choice('ボタンの位置', 'leftHanded', [[false, '右'], [true, '左(左利き用)']])),
       h('section', {}, h('h3', {}, '記録'), h('p', { class: 'legend' }, h('i', { class: 'good' }), 'すらすら書けた', h('i', { class: 'weak' }), 'つまずきが多い', h('i', {}), 'これから', gem(), 'じぶんで書けた'), detail, tables, erase),
+      h('section', {}, h('h3', {}, '記録のひっこし'),
+        h('p', {}, '記録・シール・宝石・名前・設定を、別の機器や別のページに移せます。'),
+        h('h4', {}, '1. 移す元で'), h('small', {}, 'コードには、お子さんの名前と練習の記録が入っています。家族以外に送らないでください。'), make, made,
+        h('h4', {}, '2. 移す先で'), h('small', {}, '今ある記録は消えず、合わさります。設定は、コードのものに変わります。'), pasted, take, failed),
       h('section', { class: 'credit' }, h('h3', {}, 'このソフトについて'),
         h('p', {}, '書き順データ: ', h('a', { href: 'https://kanjivg.tagaini.net/', target: '_blank', rel: 'noopener' }, 'KanjiVG'), ' © Ulrich Apel、', h('a', { href: 'https://creativecommons.org/licenses/by-sa/3.0/', target: '_blank', rel: 'noopener' }, 'CC BY-SA 3.0'), '。ひらがな・カタカナ・漢字について、画ごとの線を取り出して加工しています。'),
         h('p', {}, 'フォント: M PLUS Rounded 1c(SIL Open Font License 1.1)'),
