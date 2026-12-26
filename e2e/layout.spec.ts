@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { LINES } from '../src/ui/party.ts';
-import { press, seed, swipe, write } from './helpers.ts';
+import { press, seed, swipe, traced, write } from './helpers.ts';
 
 // 大きさは自分で変えるので、mac の設定で1回だけ走らせる(playwright.config.ts)
 const SIZES = [
@@ -15,7 +15,7 @@ const SIZES = [
 for (const [name, width, height] of SIZES) {
   test(`${name} (${width}x${height}) で、書く場所とボタンがはみ出さない`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await seed(page, { settings: { randomStep: 'trace' } });
+    await seed(page, { kana: traced('ら大'), settings: { randomStep: 'trace' } });
     await page.goto('');
     const inside = async (selector: string) => {
       for (const el of await page.locator(selector).all()) {

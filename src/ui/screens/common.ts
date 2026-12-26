@@ -85,6 +85,10 @@ export function confetti(parent: HTMLElement, count = 36, kind: 'paper' | 'jewel
   setTimeout(() => box.remove(), 3800);
 }
 
+/** まだ選べないしるし */
+export const lock = () =>
+  art('0 0 40 44', '<path d="M11,20v-6a9,9 0 0 1 18,0v6" fill="none" stroke="#8d86a0" stroke-width="5"/><rect x="4" y="18" width="32" height="24" rx="8" fill="#ffc93c" stroke="#fff" stroke-width="2"/><circle cx="20" cy="28" r="3.500" fill="#4b3b5a"/><path d="M20,29v6" stroke="#4b3b5a" stroke-width="3" stroke-linecap="round"/>', 'lock');
+
 /** 押し続けると開くボタン(子どもの誤操作を防ぐ) */
 export function holdButton(label: string, ms: number, onDone: () => void): HTMLElement {
   let timer = 0;

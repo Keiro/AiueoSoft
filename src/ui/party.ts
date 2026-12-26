@@ -61,10 +61,16 @@ export function encourage({ why, count, better, near }: Miss, pick: (words: read
 export const untilLine = (left: number | null, full: boolean): string =>
   full ? 'スタンプ いっぱい！' : left === null ? 'ほうせきを もらったよ' : `あと ${left}かいで シール！`;
 
+/** まだ「なぞる」で書けていない文字で、「じぶんで」に進もうとしたとき */
+export const LOCKED: [string, string] = ['まずは なぞって みよう！', 'かけたら じぶんで だよ'];
+/** 「なぞる」で書けて、「じぶんで」が選べるようになったとき */
+export const OPENED = 'じぶんでも できるよ！';
+
 /** 吹き出しに出る言葉のすべて(画面のはみ出しを確かめるテストで使う) */
 export const LINES: [string, string][] = [
   ...[...PROUD, ...FIRST, ...NEVER_GIVE_UP].flatMap((a): [string, string][] => [untilLine(10, false), untilLine(null, false), untilLine(1, true)].map((b) => [a, b])),
   ...[...BETTER, ...NEAR, ...TRY].flatMap((a): [string, string][] => Object.values(HINT).map((b) => [a, b])),
+  LOCKED,
   encourage({ why: 'shape', count: 3, better: false, near: false }, (w) => w[0]!),
 ];
 

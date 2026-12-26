@@ -1,12 +1,22 @@
 import type { Settings } from '../core/progress.ts';
 import { voiced } from '../data/rows.ts';
 
+/** 読みあげを中止してから次を頼むまでにあける時間。すぐに頼むと、声が出ないまま消えることがある */
+const REST = 120;
+/** 頼んでもこの時間内に声が始まらなければ、やり直す */
+const LATE = 1500;
+const TRIES = 3;
+
 /** 読みあげ(端末の日本語音声)と効果音(その場で合成)。どちらも使えない端末では黙って飛ばす。 */
 export class Sound {
   private ctx: AudioContext | null = null;
   private voice: SpeechSynthesisVoice | null = null;
   /** 再生中に破棄されて途切れるのを防ぐため、参照を持っておく */
   private current: SpeechSynthesisUtterance | null = null;
+  /** 次に頼む時刻まで待つタイマーと、声が始まるかを見張るタイマー */
+  private timer = 0;
+  /** 最後に読みあげを中止した時刻 */
+  private stopped = -Infinity;
   private readonly settings: () => Settings;
 
   constructor(settings: () => Settings) {
@@ -27,25 +37,57 @@ export class Sound {
     }
   }
 
-  /** happy: 「じぶんで」で書けたときの、はずんだ声 */
+  /** happy: 「じぶんで」で書けたときの、はずんだ声。前の読みあげが残っていれば、止めてから読む */
   speak(text: string, mood: 'plain' | 'happy' = 'plain'): void {
+    this.hush();
     if (!this.settings().voice || !('speechSynthesis' in window)) return;
-    if (!this.voice && speechSynthesis.getVoices().length > 0) return; // 日本語の声がない
-    const u = new SpeechSynthesisUtterance(voiced(text));
-    u.lang = 'ja-JP';
-    if (this.voice) u.voice = this.voice;
-    u.rate = mood === 'happy' ? 1.05 : 0.9;
-    u.pitch = mood === 'happy' ? 1.5 : 1.2;
-    if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
-    this.current = u;
-    u.onend = () => {
-      if (this.current === u) this.current = null;
-    };
-    speechSynthesis.speak(u);
+    this.say(voiced(text), mood, 1);
   }
 
   hush(): void {
-    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    clearTimeout(this.timer);
+    this.current = null;
+    if (!('speechSynthesis' in window)) return;
+    if (!speechSynthesis.speaking && !speechSynthesis.pending) return;
+    speechSynthesis.cancel();
+    this.stopped = performance.now();
+  }
+
+  private say(text: string, mood: 'plain' | 'happy', attempt: number): void {
+    // iPad では、最初の1回は触った処理の中で頼まないと声が出ない。待つ必要がなければ、その場で頼む
+    const rest = this.stopped + REST - performance.now();
+    if (rest > 0) {
+      this.timer = window.setTimeout(() => this.say(text, mood, attempt), rest);
+      return;
+    }
+    // 声の一覧に日本語がなくても、言語を指定すれば読める機器がある(iPad など)ので、あきらめずに頼む
+    if (!this.voice) this.pickVoice();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ja-JP';
+    // 選んだ声がうまく動かない機器もあるので、やり直しの最後は機器に任せる
+    if (this.voice && attempt < TRIES) u.voice = this.voice;
+    u.rate = mood === 'happy' ? 1.05 : 0.9;
+    u.pitch = mood === 'happy' ? 1.5 : 1.2;
+    this.current = u;
+    const again = () => {
+      if (this.current !== u) return; // もう次の読みあげに変わっている
+      this.hush();
+      if (attempt < TRIES) this.say(text, mood, attempt + 1);
+    };
+    let started = false;
+    u.onstart = () => {
+      started = true;
+      if (this.current === u) clearTimeout(this.timer);
+    };
+    u.onend = () => {
+      if (!started) again();
+      else if (this.current === u) this.current = null;
+    };
+    u.onerror = () => {
+      if (!started) again();
+    };
+    if (attempt < TRIES) this.timer = window.setTimeout(again, LATE);
+    speechSynthesis.speak(u);
   }
 
   tap = () => this.play([[660, 0, 0.07]], 'sine', 0.12);
@@ -89,7 +131,7 @@ export class Sound {
     this.play([[523, 0, 0.14], [659, 0.13, 0.14], [784, 0.26, 0.14], [1047, 0.39, 0.32], [880, 0.72, 0.14], [1047, 0.86, 0.14], [1319, 1, 0.3], [1568, 1.3, 0.8], [1047, 1.3, 0.8], [2093, 1.6, 0.6]], 'triangle', 0.2);
 
   private pickVoice(): void {
-    const ja = speechSynthesis.getVoices().filter((v) => /^ja([-_]|$)/i.test(v.lang));
+    const ja = speechSynthesis.getVoices().filter((v) => /^(ja|jpn)([-_]|$)/i.test(v.lang));
     // 通信なしで使える声を優先する
     this.voice = ja.find((v) => v.localService) ?? ja[0] ?? null;
   }

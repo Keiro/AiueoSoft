@@ -256,6 +256,11 @@ header h2 { flex: 1 1 auto; }
 .step { min-height: 64px; border-radius: 26px; background: #fff; font-size: 18px; }
 .step { position: relative; }
 .step .gem { position: absolute; top: -7px; right: -1px; width: 21px; height: 23px; }
+.step .lock { position: absolute; top: -9px; right: 0; width: 23px; height: 25px; }
+.step.locked { background: #e6eaf1; color: #6b637c; }
+.step.here { animation: here 0.45s ease-in-out 3; }
+.step.opened { animation: pop 0.6s cubic-bezier(0.3, 2, 0.5, 1); }
+@keyframes here { 50% { transform: scale(1.12); box-shadow: 0 0 0 5px var(--yellow); } }
 .step[aria-pressed='true'] { background: var(--main); color: #fff; }
 .buttons { display: grid; gap: 16px; padding-bottom: 6px; }
 

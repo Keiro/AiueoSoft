@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { drag, press, saved, seed, strokesOf, swipe, write } from './helpers.ts';
+import { drag, press, saved, seed, strokesOf, swipe, traced, write } from './helpers.ts';
 
 test.beforeEach(({ page }) => {
   page.on('pageerror', (e) => {
@@ -71,6 +71,7 @@ test('ランダムは、選んだ行のカタカナだけが5問出る', async (
 });
 
 test('じぶんで書く。逆向きと順番ちがいは理由を伝える', async ({ page }) => {
+  await seed(page, { kana: traced('か') });
   await page.goto('');
   await press(page, /えらんで/);
   await press(page, /^かぎょう/);
@@ -84,7 +85,7 @@ test('じぶんで書く。逆向きと順番ちがいは理由を伝える', as
   await write(page, 'free', 'か');
   await expect(page.locator('.shout')).toHaveText('できたー！');
   await expect(page.locator('.bubble')).toContainText(/あきらめなくて|がんば/);
-  expect((await saved(page)).kana['か']).toMatchObject({ plays: 1, cleared: true, misses: [2] });
+  expect((await saved(page)).kana['か']).toMatchObject({ plays: 2, cleared: true, misses: [2] });
 });
 
 test('なぞりで3回つまずくと、その画のお手本が動く。つまずいた文字は、にがてに出る', async ({ page }) => {
@@ -198,7 +199,15 @@ test('じぶんで書くと、宝石と、なぞったときとは別の特別�
   await page.goto('');
   await press(page, /えらんで/);
   await press(page, /^やぎょう/);
+  const dialog = page.getByRole('dialog');
   for (const [i, c] of ['や', 'ゆ', 'よ'].entries()) {
+    await press(page, 'なぞる');
+    await write(page, 'trace', c, swipe);
+    if (i === 2) {
+      // なぞりだけで行がそろうと、いつものシール
+      await expect(dialog).toContainText('やぎ');
+      await press(page, 'やったー！');
+    }
     await press(page, 'じぶんで');
     await write(page, 'free', c, swipe);
     await expect(page.locator('.party .shout')).toBeVisible();
@@ -208,10 +217,6 @@ test('じぶんで書くと、宝石と、なぞったときとは別の特別�
     await expect(page.locator('aside .chick.crowned')).toBeVisible();
     if (i < 2) await press(page, 'つぎに すすむ');
   }
-  // いつものシールと特別なシールを、1枚ずつ見せる
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('やぎ');
-  await press(page, 'やったー！');
   await expect(dialog).toContainText('とくべつな シールを もらったよ');
   await expect(dialog).toContainText('すみれの プリンセス');
   await press(page, 'やったー！');
@@ -226,6 +231,7 @@ test('じぶんで書くと、宝石と、なぞったときとは別の特別�
 });
 
 test('じぶんでの途中で指を離しても、続きから書ける', async ({ page }) => {
+  await seed(page, { kana: traced('の') });
   await page.goto('');
   await press(page, /えらんで/);
   await press(page, /^なぎょう/);
@@ -320,6 +326,7 @@ test('前の版の記録とシールは、そのまま残る', async ({ page }) 
 });
 
 test('大きなボタンは、どの段階でも同じ2つ。「つぎに すすむ」で、みる→なぞる→じぶんで→次の文字と進む', async ({ page }) => {
+  await seed(page, { kana: traced('ゆよ'), stickers: ['hira-ya'] });
   await page.goto('');
   await press(page, /えらんで/);
   await press(page, /^やぎょう/);
@@ -347,6 +354,7 @@ test('大きなボタンは、どの段階でも同じ2つ。「つぎに すす
 });
 
 test('じぶんでで3回つまずくと、うすい線とお手本で手伝い、最後まで書けるようにする', async ({ page }) => {
+  await seed(page, { kana: traced('ま') });
   await page.goto('');
   await press(page, /えらんで/);
   await press(page, /^まぎょう/);
@@ -370,7 +378,7 @@ test('じぶんでで3回つまずくと、うすい線とお手本で手伝い�
 });
 
 test('じぶんでが10回になると、ごほうびシールをもらえて、シールちょうに残る', async ({ page }) => {
-  await seed(page, { kana: { あ: { plays: 9, cleared: true, frees: 9, reads: 0, misses: [], lastPlayed: '' } }, script: 'kata' });
+  await seed(page, { kana: { あ: { plays: 9, cleared: true, frees: 9, reads: 0, misses: [], lastPlayed: '' }, ...traced('パ') }, script: 'kata' });
   await page.goto('');
   await press(page, /えらんで/);
   await press(page, /^パぎょう/);
@@ -390,6 +398,7 @@ test('じぶんでが10回になると、ごほうびシールをもらえて、
 });
 
 test('濁点や丸のある文字を、行を選んで書ける', async ({ page }) => {
+  await seed(page, { kana: traced('ぱ') });
   await page.goto('');
   await press(page, /えらんで/);
   await press(page, /^ぱぎょう/);
@@ -402,4 +411,57 @@ test('濁点や丸のある文字を、行を選んで書ける', async ({ page 
   const other = [...ring.slice(half), ...ring.slice(0, half + 1)].reverse();
   await swipe(page, other);
   await expect(page.locator('.pad')).toHaveAttribute('data-finished', '1');
+});
+
+test('「じぶんで」は、その文字を「なぞる」で書けるまで選べない', async ({ page }) => {
+  await page.goto('');
+  await press(page, /えらんで/);
+  await press(page, /^やぎょう/);
+  const free = page.locator('.step.free');
+  const pressed = page.locator('.step[aria-pressed="true"]');
+  await expect(free).toHaveAttribute('aria-disabled', 'true');
+  await expect(free.locator('.lock')).toBeVisible();
+  await free.click({ force: true }); // 「みる」から直接は進めない
+  await expect(page.locator('.bubble')).toContainText('まずは なぞって みよう！');
+  await expect(pressed).toHaveText('みる');
+  await press(page, 'つぎに すすむ');
+  await expect(pressed).toHaveText('なぞる');
+  await press(page, 'つぎに すすむ'); // まだ書けていないので、進まない
+  await expect(page.locator('.bubble')).toContainText('まずは なぞって みよう！');
+  await expect(pressed).toHaveText('なぞる');
+  await write(page, 'trace', 'や', swipe);
+  await expect(page.locator('.bubble')).toContainText('じぶんでも できるよ！');
+  await expect(free).toHaveAttribute('aria-disabled', 'false');
+  await expect(free.locator('.gem')).toBeVisible();
+  await press(page, 'つぎに すすむ');
+  await expect(pressed).toHaveText('じぶんで');
+  // となりの文字は、まだ選べない。や は、開き直しても選べる
+  await page.getByRole('button', { name: 'ゆ', exact: true }).click();
+  await expect(free).toHaveAttribute('aria-disabled', 'true');
+  await page.reload();
+  await press(page, /えらんで/);
+  await press(page, /^やぎょう/);
+  await free.click();
+  await expect(pressed).toHaveText('じぶんで');
+});
+
+test('ランダムを「じぶんで」にしても、まだ書けていない文字は「なぞる」から始まる', async ({ page }) => {
+  await seed(page, { kana: traced('や'), stickers: ['hira-ya', 'hira-ya-gem'], randomRows: { hira: ['ya'] }, settings: { randomStep: 'free' } });
+  await page.goto('');
+  await press(page, /ランダムで/);
+  await press(page, 'はじめる');
+  const pad = page.locator('.pad');
+  const done = new Set(['や']);
+  for (let i = 0; i < 5; i++) {
+    const char = (await pad.getAttribute('data-char'))!;
+    if (!done.has(char)) {
+      await write(page, 'trace', char, swipe);
+      await press(page, 'つぎに すすむ');
+      done.add(char);
+    }
+    await write(page, 'free', char, swipe);
+    await press(page, 'つぎに すすむ');
+  }
+  await expect(page.getByRole('heading', { name: 'できたね！' })).toBeVisible();
+  expect(done.size).toBe(3);
 });

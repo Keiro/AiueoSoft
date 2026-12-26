@@ -8,10 +8,10 @@ import { chick } from '../chick.ts';
 import { h } from '../dom.ts';
 import { glyph } from '../glyph.ts';
 import { infoCard, introPanel, quizPanel } from '../reading.ts';
-import { encourage, partyPanel, picker, praiseFor, stampCount, untilLine } from '../party.ts';
+import { encourage, LOCKED, OPENED, partyPanel, picker, praiseFor, stampCount, untilLine } from '../party.ts';
 import { STICKERS, stickerArt } from '../stickers.ts';
 import { WritingPad, type Step, type Trouble } from '../writingPad.ts';
-import { badge, confetti, gem, type Mark } from './common.ts';
+import { badge, confetti, gem, lock, type Mark } from './common.ts';
 import { result, type Finish } from './result.ts';
 
 export interface Practice extends Finish {
@@ -65,6 +65,8 @@ export const practice =
     };
     const char = () => plan.chars[at]!;
     const strokes = () => getKana(char()).strokes;
+    /** 「じぶんで」は、その文字を「なぞる」で一度書けるまで選べない */
+    const locked = () => !store.isCleared(char());
     const isLast = () => at === plan.chars.length - 1;
     const speak = (text: string) => sound.speak(text);
 
@@ -137,10 +139,26 @@ export const practice =
       const names = ORDER.filter((id) => id !== 'read' || kanjiInfo(char()));
       steps.style.setProperty('--n', String(names.length));
       steps.replaceChildren(
-        ...names.map((id) =>
-          h('button', { class: 'step', 'aria-pressed': String(id === step), onclick: () => (sound.tap(), begin(id)) }, STAGES[id], id === 'free' && gem()),
-        ),
+        ...names.map((id) => {
+          const shut = id === 'free' && locked();
+          return h(
+            'button',
+            // disabled にすると押しても何も起きず、理由が伝わらないので、押せるままにして声で知らせる
+            { class: `step ${id}${shut ? ' locked' : ''}`, 'aria-pressed': String(id === step), 'aria-disabled': String(shut), onclick: () => (sound.tap(), shut ? refuse() : begin(id)) },
+            STAGES[id],
+            id === 'free' && (shut ? lock() : gem()),
+          );
+        }),
       );
+    }
+
+    /** まだ「じぶんで」に進めないことを伝え、「なぞる」に誘う */
+    function refuse(): void {
+      say(...LOCKED);
+      speak(LOCKED.join('、'));
+      const trace = steps.querySelector('.trace')!;
+      trace.classList.remove('here');
+      later(20, () => trace.classList.add('here'));
     }
 
     function open(i: number): void {
@@ -152,7 +170,7 @@ export const practice =
       el.classList.toggle('with-info', !!info);
       card.replaceChildren(...(info ? [infoCard(info, speak)] : []));
       drawProgress();
-      begin(plan.start);
+      begin(plan.start === 'free' && locked() ? 'trace' : plan.start);
       speak(plan.start === 'watch' && kanjiInfo(char()) ? info!.say : readingOf(char()));
     }
 
@@ -202,6 +220,7 @@ export const practice =
       // ランダムでは、おうちの人が決めた段階(と、漢字の よむ)だけを通る
       const route = ORDER.filter((id) => (id === 'read' ? kanjiInfo(char()) : plan.start === 'watch' || id === plan.start));
       const next = route.find((id) => ORDER.indexOf(id) > ORDER.indexOf(step));
+      if (next === 'free' && locked()) return refuse();
       if (next) {
         begin(next);
         const words = START_WORDS[next];
@@ -238,6 +257,7 @@ export const practice =
       const free = step === 'free';
       if (free || !written.has(at)) written.set(at, free ? 'gem' : 'star');
       const first = free && !store.isMastered(char());
+      const opened = locked();
       const earned = store.recordClear(char(), free ? 'free' : 'trace');
       pending = [...pending, ...earned];
       drawProgress();
@@ -246,10 +266,15 @@ export const practice =
         celebrate(praiseFor({ first, misses, streak }, pick), earned);
       } else {
         const praise = pick(PRAISE);
-        say(praise);
+        const lines = opened ? [praise, OPENED] : [praise];
+        say(...lines);
+        if (opened) {
+          drawSteps();
+          steps.querySelector('.free')!.classList.add('opened');
+        }
         sound.success();
         confetti(el);
-        later(500, () => speak(`${readingOf(char())}。${praise}`));
+        later(500, () => speak([readingOf(char()), ...lines].join('。')));
       }
       bird.classList.add('hop');
       drawButtons(true);

@@ -56,4 +56,8 @@ export async function seed(page: Page, data: object): Promise<void> {
   }, { version: 1, ...data });
 }
 
+/** 「なぞる」で一度書けている記録。この文字は「じぶんで」が選べる */
+export const traced = (chars: string) =>
+  Object.fromEntries([...chars].map((c) => [c, { plays: 1, cleared: true, frees: 0, reads: 0, misses: [], lastPlayed: '' }]));
+
 export const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('aiueo-soft') ?? '{}'));

@@ -101,7 +101,7 @@ export function parents(app: App): Screen {
       h('section', {}, h('h3', {}, '設定'),
         choice('はんていのきびしさ', 'level', [['gentle', 'もっとやさしい'], ['easy', 'やさしい'], ['normal', 'ふつう'], ['strict', 'しっかり']], '年長くらいまでは「やさしい」、小学生は「ふつう」が目安です。「じぶんで」がなかなか合格にならないときは「もっとやさしい」にしてください'),
         choice('ランダムの問題数', 'count', [[5, '5問'], [10, '10問']]),
-        choice('ランダムの出しかた', 'randomStep', [['trace', 'なぞる'], ['free', 'じぶんで']]),
+        choice('ランダムの出しかた', 'randomStep', [['trace', 'なぞる'], ['free', 'じぶんで']], '「じぶんで」にしても、まだ「なぞる」で書けていない文字は「なぞる」から始まります'),
         choice('読みあげ', 'voice', [[true, 'オン'], [false, 'オフ']]),
         choice('効果音', 'sound', [[true, 'オン'], [false, 'オフ']]),
         choice('ボタンの位置', 'leftHanded', [[false, '右'], [true, '左(左利き用)']])),
