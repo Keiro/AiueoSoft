@@ -27,13 +27,9 @@ npm run e2e        # 画面のテスト(先に build が必要。初回は npx p
 
 ## 公開
 
-`main` に push すると、GitHub Actions がテストを行います。リポジトリが非公開の間は、公開はしません。
+公開ページ: https://fuzz-adachi.github.io/AiueoSoft/
 
-公開するときは、次の順に設定します。
-
-1. Settings → General → Danger Zone でリポジトリを Public にする
-2. Settings → Pages → Source を「GitHub Actions」にする
-3. Actions →「テストと公開」→ Run workflow を押す(以後は push のたびに自動で公開)
+`main` に push すると、GitHub Actions がテストのあと GitHub Pages に公開します。リポジトリを非公開にしている間は、テストだけを行います。
 
 ## 使っているデータ
 
