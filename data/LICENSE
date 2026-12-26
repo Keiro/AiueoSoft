@@ -1,0 +1,13 @@
+このフォルダーのデータと src/data/strokes.json のライセンス
+==========================================================
+
+元データ : KanjiVG  https://kanjivg.tagaini.net/
+著作者   : Copyright (C) 2009-2026 Ulrich Apel
+ライセンス: Creative Commons Attribution-Share Alike 3.0 (CC BY-SA 3.0)
+           https://creativecommons.org/licenses/by-sa/3.0/
+
+- data/kanjivg/         KanjiVG から取得したひらがな・カタカナの SVG(無加工)
+- data/overrides.json   このソフト用に形を調整した画(あれば)
+- src/data/strokes.json 上の2つから、画ごとの線だけを取り出して加工したもの
+
+加工したデータも CC BY-SA 3.0 で提供します。

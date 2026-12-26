@@ -1,0 +1,36 @@
+import { defineConfig } from 'vitest/config';
+import { VitePWA } from 'vite-plugin-pwa';
+
+export default defineConfig({
+  // どの場所に置いても動くよう、相対パスで書き出す(GitHub Pages では /AiueoSoft/ になる)
+  base: './',
+  build: { target: ['safari16.4', 'chrome111'] },
+  test: { include: ['tests/**/*.test.ts'] },
+  plugins: [
+    VitePWA({
+      registerType: 'autoUpdate',
+      // 新しい版が届いても、書いている途中で画面を読み込み直さない(次に開いたときに変わる)
+      injectRegister: 'script-defer',
+      includeAssets: ['icons/icon.svg', 'icons/apple-touch-icon.png'],
+      workbox: { globPatterns: ['**/*.{js,css,html,woff2,svg,png}'], cleanupOutdatedCaches: true },
+      manifest: {
+        id: './',
+        name: 'ゆびで あいうえお',
+        short_name: 'あいうえお',
+        description: 'ひらがなとカタカナの書き順を、指でなぞって覚えるソフト',
+        lang: 'ja',
+        start_url: './',
+        scope: './',
+        display: 'standalone',
+        background_color: '#cdebfa',
+        theme_color: '#cdebfa',
+        categories: ['education', 'kids'],
+        icons: [
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+    }),
+  ],
+});
