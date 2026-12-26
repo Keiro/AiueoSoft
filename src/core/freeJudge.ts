@@ -3,22 +3,150 @@ import { FREE, type Level } from './levels.ts';
 
 export type FreeResult =
   | { ok: true; offset: Point }
-  | { ok: false; reason: 'reverse' | 'order' | 'shape' };
+  /** partial: 途中までは合っている。続きを書けばよい */
+  | { ok: false; reason: 'reverse' | 'order' | 'shape' | 'partial' };
 
-const N = 32;
+const N = 40;
+/** 対応のずれをどこまで許すか(点の数) */
+const BAND = Math.round(N * 0.42);
 
-function meanDistance(a: readonly Point[], b: readonly Point[], shift: Point): number {
-  let sum = 0;
-  for (let i = 0; i < a.length; i++) {
-    const p = a[i]!;
-    const q = b[i]!;
-    sum += Math.hypot(p[0] - q[0] - shift[0], p[1] - q[1] - shift[1]);
-  }
-  return sum / a.length;
+interface Match {
+  /** 対応する点どうしの平均距離 */
+  cost: number;
+  pairs: [number, number][];
 }
 
 /**
- * 「じぶんで」の判定。書いた線とお手本を同じ数の点にして比べる。
+ * 2本の線を、伸び縮みを許しながら順番に対応させる(DTW)。
+ * tail までは、どちらかの線の終わりが余っていてもよい。はらいの長短で落とさないため。
+ */
+function match(mine: readonly Point[], model: readonly Point[], tail: number): Match {
+  const total = new Float64Array(N * N).fill(Infinity);
+  const steps = new Uint16Array(N * N);
+  const from = new Uint8Array(N * N);
+  for (let i = 0; i < N; i++) {
+    for (let j = Math.max(0, i - BAND); j <= Math.min(N - 1, i + BAND); j++) {
+      const at = i * N + j;
+      let best = i === 0 && j === 0 ? 0 : Infinity;
+      let count = 0;
+      let way = 0;
+      if (i > 0 && j > 0 && total[at - N - 1]! < best) [best, count, way] = [total[at - N - 1]!, steps[at - N - 1]!, 1];
+      if (i > 0 && total[at - N]! < best) [best, count, way] = [total[at - N]!, steps[at - N]!, 2];
+      if (j > 0 && total[at - 1]! < best) [best, count, way] = [total[at - 1]!, steps[at - 1]!, 3];
+      total[at] = best + dist(mine[i]!, model[j]!);
+      steps[at] = count + 1;
+      from[at] = way;
+    }
+  }
+  const first = Math.floor((N - 1) * (1 - tail));
+  let end = N * N - 1;
+  let cost = total[end]! / steps[end]!;
+  const consider = (at: number) => {
+    const c = total[at]! / steps[at]!;
+    if (c < cost) [cost, end] = [c, at];
+  };
+  for (let k = first; k < N; k++) {
+    consider((N - 1) * N + k);
+    consider(k * N + N - 1);
+  }
+  const pairs: [number, number][] = [];
+  for (let at = end; ; ) {
+    pairs.push([Math.floor(at / N), at % N]);
+    const way = from[at]!;
+    if (way === 0) break;
+    at -= way === 1 ? N + 1 : way === 2 ? N : 1;
+  }
+  return { cost, pairs };
+}
+
+/** 位置と大きさを合わせてから比べる。大きさは 0.7〜1.45 倍までしか合わせない。 */
+function fit(mine: readonly Point[], model: readonly Point[], tail: number): { cost: number; shift: Point } {
+  const cm = centroid(model);
+  const cu = centroid(mine);
+  let shift: Point = [cu[0] - cm[0], cu[1] - cm[1]];
+  let scale: Point = [1, 1];
+  let best = { cost: Infinity, shift };
+  for (let round = 0; round < 4; round++) {
+    const moved = model.map((p): Point => [cm[0] + (p[0] - cm[0]) * scale[0] + shift[0], cm[1] + (p[1] - cm[1]) * scale[1] + shift[1]]);
+    const { cost, pairs } = match(mine, moved, tail);
+    if (cost < best.cost) best = { cost, shift };
+    const a = centroid(pairs.map(([i]) => mine[i]!));
+    const b = centroid(pairs.map(([, j]) => model[j]!));
+    const grow = (n: 0 | 1) => {
+      // まっすぐな線の細いほうの幅で大きさが暴れないよう、1倍に引き寄せる
+      let up = pairs.length * 20;
+      let down = up;
+      for (const [i, j] of pairs) {
+        up += (mine[i]![n] - a[n]) * (model[j]![n] - b[n]);
+        down += (model[j]![n] - b[n]) ** 2;
+      }
+      return Math.min(1.45, Math.max(0.7, up / down));
+    };
+    scale = [grow(0), grow(1)];
+    shift = [a[0] - cm[0] - (b[0] - cm[0]) * scale[0], a[1] - cm[1] - (b[1] - cm[1]) * scale[1]];
+  }
+  return best;
+}
+
+/** 始点と終点を結んだ線から、左右それぞれに最もふくらんだ所の、幅と位置(0〜1) */
+function bulge(points: readonly Point[]): { width: number; at: number }[] {
+  const a = points[0]!;
+  const b = points[points.length - 1]!;
+  const len = dist(a, b) || 1;
+  const out = [{ width: 0, at: 0 }, { width: 0, at: 0 }];
+  points.forEach((p, i) => {
+    const side = ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / len;
+    const o = out[side > 0 ? 0 : 1]!;
+    if (Math.abs(side) > o.width) [o.width, o.at] = [Math.abs(side), i / (points.length - 1)];
+  });
+  return out;
+}
+
+/** なめらかに回った向きの合計(度)。輪を1周すると約360。折り返しの角は数えない。 */
+function winding(points: readonly Point[]): number {
+  const p = resampleTo(points, 26);
+  let sum = 0;
+  for (let i = 2; i < p.length; i++) {
+    const [ax, ay] = [p[i - 1]![0] - p[i - 2]![0], p[i - 1]![1] - p[i - 2]![1]];
+    const [bx, by] = [p[i]![0] - p[i - 1]![0], p[i]![1] - p[i - 1]![1]];
+    const turn = (Math.atan2(ax * by - ay * bx, ax * bx + ay * by) * 180) / Math.PI;
+    if (Math.abs(turn) < 100) sum += turn;
+  }
+  return sum;
+}
+
+/** 線が自分自身と交わって、輪を作っているか */
+function hasLoop(points: readonly Point[]): boolean {
+  const p = resampleTo(points, 50);
+  const side = (a: Point, b: Point, c: Point) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  for (let i = 1; i < p.length; i++) {
+    for (let j = i + 5; j < p.length; j++) {
+      const [a, b, c, d] = [p[i - 1]!, p[i]!, p[j - 1]!, p[j]!];
+      if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return true;
+    }
+  }
+  return false;
+}
+
+/** 曲がる画をまっすぐ書いたり、輪を省いたりしていないか */
+function hasFeatures(drawn: readonly Point[], model: readonly Point[], length: number): boolean {
+  if (hasLoop(model)) {
+    const turn = winding(model);
+    return Math.abs(turn) < 250 || (winding(drawn) * Math.sign(turn)) / Math.abs(turn) > 0.35;
+  }
+  const chord = dist(model[0]!, model[model.length - 1]!);
+  if (chord < 0.3 * length) return true;
+  const have = bulge(drawn);
+  // 終わり近くの小さな折り返し(ア の1画目など)は、省いてもよい
+  return bulge(model).every(
+    ({ width, at }, side) => width < 0.35 * chord || width < 16 || at > 0.6 || have[side]!.width > 0.3 * width,
+  );
+}
+
+const move = (points: readonly Point[], by: Point): Point[] => points.map((p) => [p[0] + by[0], p[1] + by[1]]);
+
+/**
+ * 「じぶんで」の判定。
  * drift は、ここまでの画がお手本からどれだけずれているか(文字全体の寄りを許すため)。
  */
 export function judgeFree(
@@ -29,34 +157,66 @@ export function judgeFree(
   drift: Point = [0, 0],
 ): FreeResult {
   const rule = FREE[level];
-  const model = resampleTo(strokes[index]!, N);
+  const target = strokes[index]!;
+  const modelLength = pathLength(target);
+  const cm = centroid(target);
+
+  // i の点のような、ごく短い画は、置いた場所だけを見る
+  if (modelLength < 8) {
+    const cu = centroid(drawn);
+    const offset: Point = [cu[0] - cm[0], cu[1] - cm[1]];
+    const ok = dist(offset, drift) <= rule.offset * 0.6 && pathLength(drawn) < 26;
+    return ok ? { ok, offset } : { ok: false, reason: 'shape' };
+  }
+
+  const model = resampleTo(target, N);
   const mine = resampleTo(drawn, N);
-  const cm = centroid(model);
-  const cu = centroid(mine);
-  const shift: Point = [cu[0] - cm[0], cu[1] - cm[1]];
-  const shape = meanDistance(mine, model, shift);
-  const offset = dist(shift, drift);
-  const modelLength = pathLength(model);
-  const lengthRatio = pathLength(mine) / modelLength;
+  const forward = fit(mine, model, rule.tail);
+  const lengthRatio = pathLength(drawn) / modelLength;
+  // 小さい画ほど、わずかなずれでも別の形になる
+  const limit = Math.min(rule.shape, Math.max(rule.shape * 0.45, modelLength * 0.13));
+  const offset = dist(forward.shift, drift);
 
   // まだ書いていない別の画のほうが、はっきり近い
-  const placed = meanDistance(mine, model, drift);
-  for (let j = index + 1; j < strokes.length; j++) {
-    const other = meanDistance(mine, resampleTo(strokes[j]!, N), drift);
-    if (other < 9 && other < 0.5 * placed) return { ok: false, reason: 'order' };
+  // 「青」の横線のように近くに並ぶ画は、見分けられないので順番ちがいとは言わない
+  const here = match(mine, move(model, drift), 0).cost;
+  if (here > 9) {
+    for (const other of strokes.slice(index + 1)) {
+      const there = match(mine, move(resampleTo(other, N), drift), 0).cost;
+      if (there < 9 && there < 0.45 * here) return { ok: false, reason: 'order' };
+    }
   }
 
-  // 逆からたどったほうが、はっきり近い
-  const circle = isSmallCircle(model, modelLength);
-  const backward = meanDistance(mine, [...model].reverse(), shift);
-  if (!circle && backward < 0.6 * shape && offset <= rule.offset) {
-    return { ok: false, reason: 'reverse' };
+  // 逆からたどったほうが、はっきり近い(半濁音の丸は向きを問わない)
+  if (!isSmallCircle(model, modelLength) && offset <= rule.offset * 1.3) {
+    const a = model[0]!;
+    const b = model[N - 1]!;
+    const straight = dist(a, b) > 0.75 * modelLength;
+    const u = drawn[0]!;
+    const v = drawn[drawn.length - 1]!;
+    const against = (v[0] - u[0]) * (b[0] - a[0]) + (v[1] - u[1]) * (b[1] - a[1]) < 0;
+    const backward = fit(mine, [...model].reverse(), rule.tail).cost;
+    if (straight ? against && backward <= limit * 1.5 : backward < 0.6 * forward.cost && backward <= limit * 1.3) {
+      return { ok: false, reason: 'reverse' };
+    }
+    if (straight && against) return { ok: false, reason: 'shape' };
   }
 
-  const fits =
-    (circle ? Math.min(shape, backward) : shape) <= rule.shape &&
+  if (
+    forward.cost <= limit &&
     offset <= rule.offset &&
-    lengthRatio > 0.45 &&
-    lengthRatio < 2.2;
-  return fits ? { ok: true, offset: shift } : { ok: false, reason: 'shape' };
+    lengthRatio >= rule.length &&
+    lengthRatio < 2.2 &&
+    hasFeatures(drawn, target, modelLength)
+  ) {
+    return { ok: true, offset: forward.shift };
+  }
+
+  // 書きはじめから途中まで合っていれば、続きを待つ
+  if (modelLength > 40 && lengthRatio > 0.12 && lengthRatio < 0.85) {
+    const begun = resampleTo(target.slice(0, Math.max(2, Math.ceil(target.length * Math.min(1, lengthRatio)))), N);
+    const part = fit(mine, begun, 0.3);
+    if (part.cost <= limit && dist(part.shift, drift) <= rule.offset) return { ok: false, reason: 'partial' };
+  }
+  return { ok: false, reason: 'shape' };
 }

@@ -2,12 +2,18 @@ import type { ScreenFactory } from '../../app.ts';
 import { chick } from '../chick.ts';
 import { h } from '../dom.ts';
 import { glyph } from '../glyph.ts';
-import { confetti } from './common.ts';
+import { badge, confetti, type Mark } from './common.ts';
 import { home } from './home.ts';
-import type { Practice } from './practice.ts';
+
+export interface Finish {
+  chars: string[];
+  back: () => void;
+  again: () => void;
+  next?: { label: string; go: () => void };
+}
 
 export const result =
-  (plan: Practice, written: ReadonlySet<number>): ScreenFactory =>
+  (plan: Finish, written: ReadonlyMap<number, Mark>): ScreenFactory =>
   (app) => {
     const goHome = () => app.show(home);
     const el = h(
@@ -18,10 +24,10 @@ export const result =
         'div',
         { class: 'written' },
         ...plan.chars.map((c, i) =>
-          h('span', { class: 'cell' }, glyph(c, 8), h('i', { class: written.has(i) ? 'star on' : 'star' })),
+          h('span', { class: 'cell' }, glyph(c, 8), badge(written.get(i) ?? null)),
         ),
       ),
-      chick('hop'),
+      chick([...written.values()].includes('gem') ? 'hop crowned' : 'hop'),
       h(
         'div',
         { class: 'actions' },

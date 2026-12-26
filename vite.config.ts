@@ -17,7 +17,7 @@ export default defineConfig({
         id: './',
         name: 'ゆびで あいうえお',
         short_name: 'あいうえお',
-        description: 'ひらがなとカタカナの書き順を、指でなぞって覚えるソフト',
+        description: 'ひらがな・カタカナ・アルファベット・漢字の書き順を、指でなぞって覚えるソフト',
         lang: 'ja',
         start_url: './',
         scope: './',

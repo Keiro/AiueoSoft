@@ -1,9 +1,10 @@
 import { backButton, type App, type Screen } from '../../app.ts';
 import type { Settings } from '../../core/progress.ts';
-import { getKana, hasKana } from '../../data/kana.ts';
-import { allChars, type Script } from '../../data/rows.ts';
+import { getKana, isNameChar } from '../../data/kana.ts';
+import { COURSES, allChars, type Script } from '../../data/rows.ts';
 import { h } from '../dom.ts';
 import { glyph } from '../glyph.ts';
+import { gem } from './common.ts';
 import { home } from './home.ts';
 
 const NAME_MAX = 12;
@@ -44,7 +45,7 @@ export function parents(app: App): Screen {
   });
   function checkName(): void {
     const name = nameInput.value.normalize('NFKC').replace(/\s+/g, ' ').trim();
-    const bad = [...name].filter((c) => c !== ' ' && !hasKana(c));
+    const bad = [...name].filter((c) => c !== ' ' && !isNameChar(c));
     nameNote.className = bad.length ? 'warn' : '';
     if (bad.length) {
       nameNote.textContent = `「${bad.join('')}」は練習できない文字です。ひらがなかカタカナで入れてください。`;
@@ -66,12 +67,12 @@ export function parents(app: App): Screen {
         const r = store.data.kana[c];
         const misses = r?.misses.reduce((a, b) => a + b, 0) ?? 0;
         const state = !r?.plays ? '' : misses / r.plays >= 0.5 ? ' weak' : ' good';
-        return h('button', { class: `rec${state}`, 'aria-label': `${c} ${r?.plays ?? 0}回`, onclick: () => {
+        return h('button', { class: `rec${state}`, 'aria-label': `${c} ${r?.plays ?? 0}回${r?.frees ? ` じぶんで${r.frees}回` : ''}`, onclick: () => {
           const where = r?.misses.map((n, i) => (n ? `${i + 1}画目 ${n}回` : '')).filter(Boolean).join('、');
-          detail.textContent = `「${c}」(${getKana(c).strokes.length}画) 書けた回数: ${r?.plays ?? 0}回 / つまずき: ${where || 'なし'}`;
-        } }, glyph(c, 7), h('small', {}, String(r?.plays ?? 0)));
+          detail.textContent = `「${c}」(${getKana(c).strokes.length}画) 書けた回数: ${r?.plays ?? 0}回(うち じぶんで ${r?.frees ?? 0}回)${script === 'kanji' ? ` / 1回で読めた: ${r?.reads ?? 0}回` : ''} / つまずき: ${where || 'なし'}`;
+        } }, glyph(c, 7), h('small', {}, String(r?.plays ?? 0)), r?.frees ? gem() : null);
       })));
-    tables.replaceChildren(table('ひらがな', 'hira'), table('カタカナ', 'kata'));
+    tables.replaceChildren(...COURSES.map((c) => table(c.label, c.id)));
   }
   drawRecords();
 
@@ -86,7 +87,7 @@ export function parents(app: App): Screen {
     store.clearProgress();
     drawRecords();
     erase.textContent = '消しました';
-  } }, '記録とシールを消す');
+  } }, '記録とシールと宝石を消す');
 
   const installed = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 
@@ -98,17 +99,17 @@ export function parents(app: App): Screen {
       installed ? null : h('p', { class: 'tip' }, 'ホーム画面(Macでは Dock)に追加すると、通信なしで全画面で使えます。iPadでは記録が引き継がれないため、練習を始める前に追加してください。'),
       h('section', {}, h('h3', {}, '名前'), h('label', { class: 'name', for: 'child-name' }, 'お子さんの名前(ひらがな・カタカナ)'), nameInput, nameNote),
       h('section', {}, h('h3', {}, '設定'),
-        choice('はんていのきびしさ', 'level', [['easy', 'やさしい'], ['normal', 'ふつう'], ['strict', 'しっかり']], '年長くらいまでは「やさしい」、小学生は「ふつう」が目安です'),
+        choice('はんていのきびしさ', 'level', [['gentle', 'もっとやさしい'], ['easy', 'やさしい'], ['normal', 'ふつう'], ['strict', 'しっかり']], '年長くらいまでは「やさしい」、小学生は「ふつう」が目安です。「じぶんで」がなかなか合格にならないときは「もっとやさしい」にしてください'),
         choice('ランダムの問題数', 'count', [[5, '5問'], [10, '10問']]),
         choice('ランダムの出しかた', 'randomStep', [['trace', 'なぞる'], ['free', 'じぶんで']]),
         choice('読みあげ', 'voice', [[true, 'オン'], [false, 'オフ']]),
         choice('効果音', 'sound', [[true, 'オン'], [false, 'オフ']]),
         choice('ボタンの位置', 'leftHanded', [[false, '右'], [true, '左(左利き用)']])),
-      h('section', {}, h('h3', {}, '記録'), h('p', { class: 'legend' }, h('i', { class: 'good' }), 'すらすら書けた', h('i', { class: 'weak' }), 'つまずきが多い', h('i', {}), 'これから'), detail, tables, erase),
+      h('section', {}, h('h3', {}, '記録'), h('p', { class: 'legend' }, h('i', { class: 'good' }), 'すらすら書けた', h('i', { class: 'weak' }), 'つまずきが多い', h('i', {}), 'これから', gem(), 'じぶんで書けた'), detail, tables, erase),
       h('section', { class: 'credit' }, h('h3', {}, 'このソフトについて'),
-        h('p', {}, '書き順データ: ', h('a', { href: 'https://kanjivg.tagaini.net/', target: '_blank', rel: 'noopener' }, 'KanjiVG'), ' © Ulrich Apel、', h('a', { href: 'https://creativecommons.org/licenses/by-sa/3.0/', target: '_blank', rel: 'noopener' }, 'CC BY-SA 3.0'), '。画ごとの線を取り出して加工しています。'),
+        h('p', {}, '書き順データ: ', h('a', { href: 'https://kanjivg.tagaini.net/', target: '_blank', rel: 'noopener' }, 'KanjiVG'), ' © Ulrich Apel、', h('a', { href: 'https://creativecommons.org/licenses/by-sa/3.0/', target: '_blank', rel: 'noopener' }, 'CC BY-SA 3.0'), '。ひらがな・カタカナ・漢字について、画ごとの線を取り出して加工しています。'),
         h('p', {}, 'フォント: M PLUS Rounded 1c(SIL Open Font License 1.1)'),
-        h('p', {}, '記録と名前はこの機器の中だけに保存し、外へ送りません。文字の形は教科書によって少し違うことがあります。')),
+        h('p', {}, '記録と名前はこの機器の中だけに保存し、外へ送りません。文字の形は教科書によって少し違うことがあります。アルファベットの形と書き順はこのソフト用に作ったもので、学校や教材によって違うことがあります。')),
     ),
     back,
   };

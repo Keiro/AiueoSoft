@@ -4,7 +4,7 @@ import { TRACE, type Level } from './levels.ts';
 export type MoveResult = 'tracing' | 'done' | 'reverse';
 
 /** 向きを確かめる短い画の長さ */
-const SHORT = 40;
+const SHORT = 60;
 
 /**
  * 「なぞる」の判定。お手本の線の上に現在位置 s を持ち、指に合わせて前へ進める。
@@ -28,7 +28,15 @@ export class TraceJudge {
     this.rule = TRACE[level];
     this.end = points.length - 1;
     this.need = this.end - Math.min(0.4 * this.end, Math.max(10, 0.1 * this.end));
-    this.startRadius = Math.min(this.rule.start, Math.max(8, 0.5 * this.end));
+    // はしどうしが近い短い画(「た」の3画目など)は、終わりのほうから書きはじめられないように円を小さくする
+    const chord = dist(points[0]!, points[this.end]!);
+    const apart = this.end < SHORT && !isSmallCircle(points, this.end) ? 0.6 * chord : Infinity;
+    this.startRadius = this.isDot ? this.rule.start * 0.8 : Math.min(this.rule.start, Math.max(8, Math.min(0.5 * this.end, apart)));
+  }
+
+  /** i の点のような、ごく短い画。触れるだけで書けたことにする */
+  get isDot(): boolean {
+    return this.end < 8;
   }
 
   /** どこまで書けたか(長さ) */

@@ -36,10 +36,40 @@ test('1文字だけの範囲でも止まらない', () => {
 
 test('行をすべて書くと、シールを1回だけもらえる', () => {
   const store = new Store(memory());
-  expect([...'わを'].map((c) => store.recordClear(c))).toEqual([null, null]);
-  expect(store.recordClear('ん')).toBe('hira-wa');
-  expect(store.recordClear('ん')).toBeNull();
-  expect(store.recordClear('が')).toBeNull();
+  expect([...'わを'].flatMap((c) => store.recordClear(c))).toEqual([]);
+  expect(store.recordClear('ん')).toEqual(['hira-wa']);
+  expect(store.recordClear('ん')).toEqual([]);
+  expect(store.recordClear('が')).toEqual([]);
+  expect(store.data.gems).toBe(0); // なぞるだけでは、宝石は増えない
+});
+
+test('「じぶんで」で書くと宝石が増え、行がそろうと特別なシールももらえる', () => {
+  const store = new Store(memory());
+  store.recordClear('わ', 'free');
+  store.recordClear('を', 'free');
+  expect(store.recordClear('ん', 'trace')).toEqual(['hira-wa']); // なぞりが混ざると、いつものシールだけ
+  expect(store.isMastered('ん')).toBe(false);
+  expect(store.recordClear('ん', 'free')).toEqual(['hira-wa-gem']);
+  expect(store.data.gems).toBe(3);
+  const solo = new Store(memory());
+  expect([...'やゆよ'].flatMap((c) => solo.recordClear(c, 'free'))).toEqual(['hira-ya', 'hira-ya-gem']);
+});
+
+test('漢字を1回で読めると、記録と宝石が増える', () => {
+  const store = new Store(memory());
+  store.recordRead('山');
+  expect(store.data.kana['山']).toMatchObject({ reads: 1, cleared: false });
+  expect(store.data.gems).toBe(1);
+});
+
+test('前の版の記録は、なぞりの記録として引き継ぐ', () => {
+  const old = { version: 1, name: 'はなこ', script: 'kata', kana: { あ: { plays: 4, cleared: true, misses: [1], lastPlayed: 'x' } }, stickers: ['hira-a', 'kata-wa'], randomRows: { hira: ['a'], kata: ['ka', 'sa'] }, settings: { level: 'normal', count: 10 } };
+  const data = parseSave(JSON.stringify(old));
+  expect(data).toMatchObject({ name: 'はなこ', script: 'kata', stickers: ['hira-a', 'kata-wa'], gems: 0, settings: { level: 'normal', count: 10 } });
+  expect(data.kana['あ']).toEqual({ plays: 4, cleared: true, frees: 0, reads: 0, misses: [1], lastPlayed: 'x' });
+  expect(data.randomRows).toMatchObject({ hira: ['a'], kata: ['ka', 'sa'] });
+  expect(data.randomRows.kanji).toHaveLength(8);
+  expect(data.randomRows.upper).toHaveLength(5);
 });
 
 test('にがては、つまずきの多い順に最大10文字。上手になると外れる', () => {
@@ -53,7 +83,8 @@ test('にがては、つまずきの多い順に最大10文字。上手になる
   expect(weak[0]).toBe(allChars('hira')[11]);
   const solo = new Store(memory());
   solo.recordMiss('ぬ', 1);
-  expect(solo.weakChars()).toEqual(['ぬ']);
+  solo.recordMiss('山', 0);
+  expect(solo.weakChars()).toEqual(['ぬ']); // 今のコースの文字だけ
   for (let i = 0; i < 3; i++) solo.recordClear('ぬ');
   expect(solo.weakChars()).toEqual([]);
 });
@@ -64,7 +95,7 @@ test('保存して、同じ内容を読み戻せる', () => {
   a.data.name = 'はなこ';
   a.data.settings.level = 'strict';
   a.recordMiss('あ', 2);
-  a.recordClear('あ', new Date('2026-12-26T00:00:00Z'));
+  a.recordClear('あ', 'free', new Date('2026-12-26T00:00:00Z'));
   a.drawRandom(seeded(1));
   expect(new Store(storage).data).toEqual(a.data);
   expect(a.data.kana['あ']!.misses).toEqual([0, 0, 1]);
@@ -74,19 +105,20 @@ test('壊れた記録や、保存が使えない環境でも起動できる', ()
   for (const bad of [null, '', '{', '[]', '{"version":99}', 'null']) expect(parseSave(bad)).toEqual(initialData());
   const partly = parseSave(JSON.stringify({ version: 1, settings: { level: 'x', count: 7 }, kana: { あ: 3, い: { plays: 'a', misses: [1, null, -2] } }, randomRows: { hira: ['zz'] } }));
   expect(partly.settings).toEqual(initialData().settings);
-  expect(partly.kana).toEqual({ い: { plays: 0, cleared: false, misses: [1, 0, 0], lastPlayed: '' } });
+  expect(partly.kana).toEqual({ い: { plays: 0, cleared: false, frees: 0, reads: 0, misses: [1, 0, 0], lastPlayed: '' } });
   expect(partly.randomRows.hira).toHaveLength(10);
   const broken = { getItem: () => { throw new Error('x'); }, setItem: () => { throw new Error('x'); } };
   const store = new Store(broken);
-  expect(store.recordClear('あ')).toBeNull();
+  expect(store.recordClear('あ')).toEqual([]);
   expect(new Store(memory({ [KEY]: 'こわれた' })).data).toEqual(initialData());
 });
 
 test('記録を消しても、設定と名前は残る', () => {
   const store = new Store(memory());
   store.data.name = 'たろう';
-  store.recordClear('あ');
+  store.data.settings.level = 'gentle';
+  store.recordClear('あ', 'free');
   store.clearProgress();
-  expect(store.data.kana).toEqual({});
+  expect(store.data).toMatchObject({ kana: {}, gems: 0, stickers: [], settings: { level: 'gentle' } });
   expect(store.data.name).toBe('たろう');
 });

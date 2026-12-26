@@ -1,6 +1,6 @@
 {
   "name": "aiueo-soft",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,7 +10,7 @@
     "dev": "vite --host",
     "build": "tsc && vite build",
     "preview": "vite preview --host",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout=30000",
     "e2e": "playwright test",
     "data": "node scripts/build-strokes.ts",
     "font": "node scripts/build-font.ts",

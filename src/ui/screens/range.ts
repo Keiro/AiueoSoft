@@ -1,5 +1,5 @@
 import { backButton, type App, type Screen } from '../../app.ts';
-import { ROWS, rowChars } from '../../data/rows.ts';
+import { rowsOf } from '../../data/rows.ts';
 import { h } from '../dom.ts';
 import { glyph } from '../glyph.ts';
 import { scriptToggle } from './common.ts';
@@ -10,9 +10,11 @@ import { startRandom } from './modes.ts';
 export function randomRange(app: App): Screen {
   const back = () => app.show(home);
   const { randomRows } = app.store.data;
+  const rows = rowsOf(app.script);
+  const kana = app.script === 'hira' || app.script === 'kata';
   const chosen = new Set(randomRows[app.script]);
 
-  const chips = ROWS.map((row) =>
+  const chips = rows.map((row) =>
     h(
       'button',
       {
@@ -24,8 +26,8 @@ export function randomRange(app: App): Screen {
           update();
         },
       },
-      glyph(rowChars(row, app.script)[0]!, 9),
-      h('span', {}, 'ぎょう'),
+      glyph(row.chars[0]!, 9),
+      h('span', {}, kana ? 'ぎょう' : row.title),
       h('i', { class: 'check' }),
     ),
   );
@@ -34,9 +36,9 @@ export function randomRange(app: App): Screen {
     {
       class: 'big soft',
       onclick: () => {
-        const full = chosen.size === ROWS.length;
+        const full = chosen.size === rows.length;
         chosen.clear();
-        if (!full) ROWS.forEach((r) => chosen.add(r.id));
+        if (!full) rows.forEach((r) => chosen.add(r.id));
         update();
       },
     },
@@ -45,15 +47,15 @@ export function randomRange(app: App): Screen {
   const go = h('button', { class: 'big main', onclick: () => startRandom(app) }, 'はじめる');
 
   function show(): void {
-    chips.forEach((c, i) => c.setAttribute('aria-pressed', String(chosen.has(ROWS[i]!.id))));
-    all.setAttribute('aria-pressed', String(chosen.size === ROWS.length));
+    chips.forEach((c, i) => c.setAttribute('aria-pressed', String(chosen.has(rows[i]!.id))));
+    all.setAttribute('aria-pressed', String(chosen.size === rows.length));
     go.disabled = chosen.size === 0;
   }
   function update(): void {
     app.sound.tap();
     show();
     if (chosen.size === 0) return;
-    randomRows[app.script] = ROWS.filter((r) => chosen.has(r.id)).map((r) => r.id);
+    randomRows[app.script] = rows.filter((r) => chosen.has(r.id)).map((r) => r.id);
     app.store.save();
   }
   show();

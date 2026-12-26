@@ -114,7 +114,7 @@ export function resampleTo(points: readonly Point[], n: number): Point[] {
 
 /** 半濁音の丸のような、始点と終点が重なる小さな画。向きを問わない。 */
 export const isSmallCircle = (points: readonly Point[], length: number) =>
-  length < 40 && dist(points[0]!, points[points.length - 1]!) < 0.3 * length;
+  length < 50 && dist(points[0]!, points[points.length - 1]!) < 0.3 * length;
 
 export function centroid(points: readonly Point[]): Point {
   let x = 0;

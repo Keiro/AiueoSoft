@@ -2,7 +2,7 @@ import { dist, type Point } from '../src/core/geometry.ts';
 import { TraceJudge } from '../src/core/traceJudge.ts';
 import type { Level } from '../src/core/levels.ts';
 import { getKana } from '../src/data/kana.ts';
-import { allChars } from '../src/data/rows.ts';
+import { SCRIPTS, allChars } from '../src/data/rows.ts';
 
 /** 毎回同じ結果になる乱数 */
 export function seeded(seed: number): () => number {
@@ -36,9 +36,13 @@ export function straight(points: readonly Point[]): Point[] {
 export function traces(model: readonly Point[], finger: readonly Point[], level: Level): boolean {
   const judge = new TraceJudge(model, level);
   if (!judge.down(finger[0]!)) return false;
+  if (judge.isDot) return true; // 点は触れるだけでよい
   return finger.slice(1).some((p) => judge.move(p) === 'done');
 }
 
-export const mainStrokes = [...allChars('hira'), ...allChars('kata')].flatMap((char) =>
-  getKana(char).strokes.map((s, i) => ({ id: `${char}${i + 1}`, points: s.points })),
-);
+export const everyChar = SCRIPTS.flatMap(allChars);
+const strokesFor = (chars: string[]) =>
+  chars.flatMap((char) => getKana(char).strokes.map((s, i) => ({ id: `${char}${i + 1}`, points: s.points })));
+/** 全コースの画 */
+export const mainStrokes = strokesFor(everyChar);
+export const kanaStrokes = strokesFor([...allChars('hira'), ...allChars('kata')]);

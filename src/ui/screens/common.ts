@@ -1,27 +1,49 @@
 import { backButton, type App, type Screen } from '../../app.ts';
-import type { Script } from '../../data/rows.ts';
+import type { Store } from '../../core/progress.ts';
+import { COURSES } from '../../data/rows.ts';
 import { chick } from '../chick.ts';
-import { h, reducedMotion } from '../dom.ts';
+import { art, h, reducedMotion } from '../dom.ts';
+import { GEM } from '../treasures.ts';
 
-/** ひらがな / カタカナの切り替え */
+/** 書けた文字につける印。star: なぞる / gem: じぶんで */
+export type Mark = 'star' | 'gem';
+
+export const gem = (cls = '') => art('0 0 100 112', `<g transform="translate(0,0)">${GEM}</g>`, `gem ${cls}`);
+
+export const badge = (mark: Mark | null): Element =>
+  mark === 'gem' ? gem('on') : h('i', { class: mark ? 'star on' : 'star' });
+
+export const markOf = (store: Store, char: string): Mark | null =>
+  store.isMastered(char) ? 'gem' : store.isCleared(char) ? 'star' : null;
+
+/** 集めた宝石の数 */
+export const gemCount = (store: Store): HTMLElement =>
+  h('p', { class: 'gems', 'aria-label': `ほうせき ${store.data.gems}こ` }, gem(), h('b', {}, String(store.data.gems)));
+
+/** ひらがな・カタカナ・ABC・abc・かんじ の切り替え */
 export function scriptToggle(app: App, onChange: () => void): HTMLElement {
-  const make = (script: Script, label: string) =>
-    h(
-      'button',
-      {
-        class: `seg ${script}`,
-        'aria-pressed': String(app.script === script),
-        onclick: () => {
-          if (app.script === script) return;
-          app.setScript(script);
-          app.sound.tap();
-          app.sound.speak(label);
-          onChange();
+  return h(
+    'div',
+    { class: 'toggle' },
+    ...COURSES.map(({ id, short, label }) =>
+      h(
+        'button',
+        {
+          class: `seg ${id}`,
+          'aria-pressed': String(app.script === id),
+          'aria-label': label,
+          onclick: () => {
+            if (app.script === id) return;
+            app.setScript(id);
+            app.sound.tap();
+            onChange();
+            app.sound.speak(label);
+          },
         },
-      },
-      label,
-    );
-  return h('div', { class: 'toggle' }, make('hira', 'ひらがな'), make('kata', 'カタカナ'));
+        short,
+      ),
+    ),
+  );
 }
 
 /** ひよこの一言と、大きなボタンだけの画面 */
@@ -47,14 +69,15 @@ export function messageScreen(opts: {
 
 const COLORS = ['#ff6f91', '#ffc93c', '#5cbf7a', '#3ba3dc', '#9b7be0', '#ff9a3c'];
 
-export function confetti(parent: HTMLElement, count = 36): void {
+/** jewel: 「じぶんで」で書けたときの、宝石と星の紙ふぶき */
+export function confetti(parent: HTMLElement, count = 36, kind: 'paper' | 'jewel' = 'paper'): void {
   if (reducedMotion()) return;
-  const box = h('div', { class: 'confetti', 'aria-hidden': 'true' });
+  const box = h('div', { class: `confetti ${kind}`, 'aria-hidden': 'true' });
   for (let i = 0; i < count; i++) {
     const r = Math.random;
     box.append(
       h('i', {
-        style: `left:${r() * 100}%;background:${COLORS[i % COLORS.length]};--turn:${Math.round(r() * 900 - 450)}deg;--sway:${Math.round(r() * 160 - 80)}px;animation-delay:${(r() * 0.5).toFixed(2)}s;animation-duration:${(1.8 + r() * 1.2).toFixed(2)}s;border-radius:${i % 3 ? 3 : 50}px`,
+        style: `left:${r() * 100}%;background:${COLORS[i % COLORS.length]};--turn:${Math.round(r() * 900 - 450)}deg;--sway:${Math.round(r() * 160 - 80)}px;animation-delay:${(r() * 0.5).toFixed(2)}s;animation-duration:${(1.8 + r() * 1.2).toFixed(2)}s;${kind === 'paper' ? `border-radius:${i % 3 ? 3 : 50}px` : ''}`,
       }),
     );
   }

@@ -1,7 +1,10 @@
 import { expect, test } from 'vitest';
 import { BOX } from '../src/core/geometry.ts';
 import { directionHint, getKana, hasKana } from '../src/data/kana.ts';
-import { ROWS, allChars, readingOf, rowOf } from '../src/data/rows.ts';
+import { infoOf } from '../src/data/info.ts';
+import { KANJI_ROWS, rubyParts, toKana } from '../src/data/kanji.ts';
+import { SCRIPTS, allChars, readingOf, rowOf, rowsOf, scriptOf, voiced } from '../src/data/rows.ts';
+import { isDrawn } from '../src/ui/pictures.ts';
 
 // 設計書 付録の画数
 const COUNTS = `
@@ -11,14 +14,28 @@ const COUNTS = `
 ハ2 ヒ2 フ1 ヘ1 ホ4 マ2 ミ3 ム2 メ2 モ3 ヤ2 ユ2 ヨ3 ラ2 リ2 ル2 レ1 ロ3 ワ2 ヲ3 ン2`
   .trim()
   .split(/\s+/)
-  .map((t) => [t[0]!, Number(t[1])] as const);
+  .map((t) => [t[0]!, Number(t.slice(1))] as const);
+
+// 漢字は学習指導要領の1年生の画数。英字はこのソフトで決めた書き方の画数
+const MORE = `
+一1 二2 三3 四5 五4 六4 七2 八2 九2 十2 日4 月4 火4 水4 木4 金8 土3 山3 川3 石5 空8 雨8 人2 口3 目5 耳6 手4 足7
+大3 中4 小3 上3 下3 犬4 虫6 貝7 花7 竹6 子3 女3 男7 白5 赤7 青8
+A3 B2 C1 D2 E4 F3 G2 H3 I3 J1 K2 L1 M2 N2 O1 P2 Q2 R3 S1 T2 U1 V1 W1 X2 Y2 Z1
+a1 b1 c1 d1 e1 f2 g1 h1 i2 j2 k2 l1 m1 n1 o1 p1 q1 r1 s1 t2 u1 v1 w1 x2 y2 z1`
+  .trim()
+  .split(/\s+/)
+  .map((t) => [t[0]!, Number(t.slice(1))] as const);
 
 test('ひらがな46文字とカタカナ46文字が、五十音の順にそろっている', () => {
   expect([...allChars('hira'), ...allChars('kata')]).toEqual(COUNTS.map(([c]) => c));
-  expect(ROWS.map((r) => r.hira[0]).join('')).toBe('あかさたなはまやらわ');
+  expect(rowsOf('hira').map((r) => r.chars[0]).join('')).toBe('あかさたなはまやらわ');
 });
 
-test.each(COUNTS)('%s は %i 画', (char, n) => {
+test('漢字44文字と、アルファベットの大文字・小文字がそろっている', () => {
+  expect([...allChars('kanji'), ...allChars('upper'), ...allChars('lower')]).toEqual(MORE.map(([c]) => c));
+});
+
+test.each([...COUNTS, ...MORE])('%s は %i 画', (char, n) => {
   expect(getKana(char).strokes).toHaveLength(n);
 });
 
@@ -38,7 +55,7 @@ test('小さい字とのばす音もある', () => {
 });
 
 test('すべての点が枠の中にある', () => {
-  for (const c of [...allChars('hira'), ...allChars('kata')])
+  for (const c of SCRIPTS.flatMap(allChars))
     for (const s of getKana(c).strokes)
       for (const [x, y] of s.points) {
         expect(x > 0 && x < BOX && y > 0 && y < BOX, c).toBe(true);
@@ -55,6 +72,7 @@ test('向きの案内', () => {
   expect(hint('シ', 3)).toBe('したから うえへ');
   expect(hint('ツ', 3)).toBe('ななめ したへ');
   expect(hint('ニ', 2)).toBe('ひだりから みぎへ');
+  expect(hint('i', 2)).toBe('ちょんと てんを うとう');
 });
 
 test('読みと行', () => {
@@ -64,4 +82,30 @@ test('読みと行', () => {
   expect(rowOf('ん')?.row.id).toBe('wa');
   expect(rowOf('ン')?.script).toBe('kata');
   expect(rowOf('が')).toBeNull();
+  expect(readingOf('山')).toBe('やま');
+  expect(readingOf('日')).toBe('ヒ'); // 1文字の読みは、助詞などと読まれないようカタカナで渡す
+  expect(voiced('ひ。おひさま。にちようび')).toBe('ヒ。おひさま。にちようび');
+  expect(voiced('それは、め')).toBe('それは、メ');
+  expect(readingOf('b')).toBe('ビー');
+  expect(rowOf('月')?.row.id).toBe('week');
+  for (const script of SCRIPTS) for (const c of allChars(script)) expect(scriptOf(c), c).toBe(script);
+});
+
+test('漢字とアルファベットには、読みと絵とことばがある。ふりがなは、かなだけ', () => {
+  for (const c of [...allChars('kanji'), ...allChars('upper'), ...allChars('lower')]) {
+    const info = infoOf(c)!;
+    expect(info.pic && info.words.length, c).toBeTruthy();
+    if (/^[a-z]/.test(info.pic)) expect(isDrawn(info.pic), `${c} の絵 ${info.pic}`).toBe(true);
+  }
+  for (const { items } of KANJI_ROWS)
+    for (const k of items) {
+      expect(k.words, k.char).toHaveLength(2);
+      for (const text of [k.yomi, ...k.words]) {
+        expect(toKana(text), text).toMatch(/^[ぁ-んァ-ヶー]+$/);
+        expect(text, 'ことばに、その漢字が入っている').toContain(`{${k.char}|`);
+        // ふりがなのない漢字を残さない
+        for (const p of rubyParts(text)) if (!p.ruby) expect(p.text, text).toMatch(/^[ぁ-んァ-ヶー]+$/);
+      }
+    }
+  expect(infoOf('あ')).toBeNull();
 });

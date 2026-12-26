@@ -1,9 +1,11 @@
 import type { App } from '../../app.ts';
-import { hasKana } from '../../data/kana.ts';
-import { ROWS, rowChars, type Row } from '../../data/rows.ts';
+import { isNameChar } from '../../data/kana.ts';
+import { KANJI_ROWS } from '../../data/kanji.ts';
+import { rowsOf, type Row } from '../../data/rows.ts';
 import { messageScreen } from './common.ts';
 import { home } from './home.ts';
 import { practice } from './practice.ts';
+import { readingQuiz } from './quiz.ts';
 import { randomRange } from './range.ts';
 import { selectRow } from './select.ts';
 
@@ -11,15 +13,20 @@ import { selectRow } from './select.ts';
 
 export function startRow(app: App, row: Row): void {
   app.sound.tap();
-  const following = ROWS[ROWS.indexOf(row) + 1];
+  const rows = rowsOf(app.script);
+  const following = rows[rows.indexOf(row) + 1];
+  const kanji = app.script === 'kanji' && KANJI_ROWS.find((r) => r.id === row.id);
   app.show(
     practice({
-      chars: rowChars(row, app.script),
+      chars: row.chars,
       start: 'watch',
       tabs: true,
       back: () => app.show(selectRow),
       again: () => startRow(app, row),
-      ...(following && { next: { label: 'つぎの ぎょう', go: () => startRow(app, following) } }),
+      // 漢字は、書いたあとに読みかたを確かめる
+      ...(kanji
+        ? { next: { label: 'よみかた クイズ', go: () => (app.sound.tap(), app.show(readingQuiz(kanji))) } }
+        : following && { next: { label: 'つぎへ すすむ', go: () => startRow(app, following) } }),
     }),
   );
 }
@@ -58,7 +65,7 @@ export function startWeak(app: App): void {
 export function startName(app: App): void {
   app.sound.tap();
   const back = () => app.show(home);
-  const chars = [...app.store.data.name].filter(hasKana);
+  const chars = [...app.store.data.name].filter(isNameChar);
   if (chars.length === 0) {
     app.show(() =>
       messageScreen({

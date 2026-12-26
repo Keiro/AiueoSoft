@@ -24,7 +24,7 @@ for (const [name, width, height] of SIZES) {
         expect(b.y >= -1 && b.y + b.height <= height + 1, where).toBe(true);
       }
     };
-    await inside('.mode, .sub, .seg, .hold');
+    await inside('.mode, .sub, .seg, .hold, .gems');
     const chick = await page.locator('.home > .chick').boundingBox();
     for (const el of await page.locator('.mode, .sub').all()) {
       const b = (await el.boundingBox())!;
@@ -35,9 +35,27 @@ for (const [name, width, height] of SIZES) {
     if (width >= 1024) await inside('.row'); // 大きい画面では、10行が一度に見える
     await press(page, /^らぎょう/);
     await press(page, 'なぞる');
-    await inside('.pad, .bubble, .step, .buttons .big, .back, .tabs button');
+    const parts = '.pad, .bubble, .step, .buttons .big, .back, .tabs button';
+    await inside(parts);
     const pad = (await page.locator('.pad').boundingBox())!;
     expect(Math.abs(pad.width - pad.height)).toBeLessThan(2);
     expect(pad.width).toBeGreaterThan(200);
+
+    // 漢字は、読みのカードや、絵と読みの面、クイズが加わる
+    await press(page, 'もどる');
+    await press(page, 'かんじ');
+    if (width >= 1024) await inside('.row, .to-quiz');
+    await page.locator('.row').nth(5).click(); // 読みがいちばん長い「おおきさ」
+    await inside('.panel, .panel button, .bubble, .step, .buttons .big');
+    await press(page, 'なぞる');
+    await inside(`${parts}, .info`);
+    await press(page, 'よむ');
+    await inside('.panel, .choice, .bubble, .step, .buttons .big');
+    await page.goto('');
+    await press(page, 'こもじ');
+    await press(page, /えらんで/);
+    await page.locator('.row').first().click();
+    await press(page, 'なぞる');
+    await inside(`${parts}, .info`);
   });
 }

@@ -1,4 +1,5 @@
 import { dist, flattenPath, resample, type Point } from '../core/geometry.ts';
+import { isKana } from './rows.ts';
 import strokesJson from './strokes.json' with { type: 'json' };
 
 export interface Stroke {
@@ -18,6 +19,9 @@ const cache = new Map<string, Kana>();
 
 export const hasKana = (char: string) => Object.hasOwn(source, char);
 
+/** 名前の練習に使える文字か(ひらがな・カタカナだけ) */
+export const isNameChar = (char: string) => isKana(char) && hasKana(char);
+
 export function getKana(char: string): Kana {
   let kana = cache.get(char);
   if (!kana) {
@@ -36,6 +40,7 @@ export function directionHint(points: readonly Point[]): string {
   const start = points[0]!;
   const end = points[points.length - 1]!;
   const length = points.length - 1;
+  if (length < 8) return 'ちょんと てんを うとう'; // i の点
   if (length > 60 && length > 1.9 * dist(start, end)) return 'ぐるっと かこう';
   // ほぼまっすぐな画は終点、曲がる画は書きはじめの向きを案内する
   const gentle = length < 1.15 * dist(start, end);

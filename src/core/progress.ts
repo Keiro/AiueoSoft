@@ -1,6 +1,6 @@
-import { ROWS, rowChars, rowOf, type Script } from '../data/rows.ts';
+import { COURSES, SCRIPTS, rowOf, rowsOf, scriptOf, type Script } from '../data/rows.ts';
+import { LEVELS, type Level } from './levels.ts';
 import { draw, type Rng } from './picker.ts';
-import type { Level } from './levels.ts';
 
 export interface Settings {
   level: Level;
@@ -12,9 +12,13 @@ export interface Settings {
 }
 
 export interface KanaRecord {
-  /** 書き終えた回数 */
+  /** 書き終えた回数(なぞる・じぶんでの合計) */
   plays: number;
   cleared: boolean;
+  /** 「じぶんで」で書けた回数 */
+  frees: number;
+  /** 漢字クイズで、1回で読めた回数 */
+  reads: number;
   /** 画ごとのつまずき回数 */
   misses: number[];
   lastPlayed: string;
@@ -27,6 +31,8 @@ export interface SaveData {
   settings: Settings;
   kana: Record<string, KanaRecord>;
   stickers: string[];
+  /** 「じぶんで」などでもらった宝石の数 */
+  gems: number;
   randomRows: Record<Script, string[]>;
   randomQueue: Record<string, string[]>;
   lastRandom: string | null;
@@ -48,7 +54,8 @@ export const initialData = (): SaveData => ({
   },
   kana: {},
   stickers: [],
-  randomRows: { hira: ROWS.map((r) => r.id), kata: ROWS.map((r) => r.id) },
+  gems: 0,
+  randomRows: Object.fromEntries(COURSES.map((c) => [c.id, c.rows.map((r) => r.id)])) as Record<Script, string[]>,
   randomQueue: {},
   lastRandom: null,
 });
@@ -72,12 +79,12 @@ export function parseSave(text: string | null): SaveData {
   }
   if (!isDict(raw) || raw.version !== 1) return data;
 
-  data.script = oneOf(raw.script, ['hira', 'kata'], data.script);
+  data.script = oneOf(raw.script, SCRIPTS, data.script);
   if (typeof raw.name === 'string') data.name = raw.name;
   if (isDict(raw.settings)) {
     const s = raw.settings;
     const d = data.settings;
-    d.level = oneOf(s.level, ['easy', 'normal', 'strict'], d.level);
+    d.level = oneOf(s.level, LEVELS, d.level);
     d.count = oneOf(s.count, [5, 10], d.count);
     d.randomStep = oneOf(s.randomStep, ['trace', 'free'], d.randomStep);
     d.voice = oneOf(s.voice, [true, false], d.voice);
@@ -90,15 +97,18 @@ export function parseSave(text: string | null): SaveData {
       data.kana[char] = {
         plays: count(r.plays),
         cleared: r.cleared === true,
+        frees: count(r.frees),
+        reads: count(r.reads),
         misses: Array.isArray(r.misses) ? Array.from(r.misses, count) : [],
         lastPlayed: typeof r.lastPlayed === 'string' ? r.lastPlayed : '',
       };
     }
   }
   data.stickers = strings(raw.stickers);
+  data.gems = count(raw.gems);
   if (isDict(raw.randomRows)) {
-    for (const script of ['hira', 'kata'] as const) {
-      const ids = strings(raw.randomRows[script]).filter((id) => ROWS.some((r) => r.id === id));
+    for (const script of SCRIPTS) {
+      const ids = strings(raw.randomRows[script]).filter((id) => rowsOf(script).some((r) => r.id === id));
       if (ids.length > 0) data.randomRows[script] = ids;
     }
   }
@@ -109,7 +119,10 @@ export function parseSave(text: string | null): SaveData {
   return data;
 }
 
+/** 行を「なぞる」でそろえたときのシール */
 export const stickerId = (script: Script, rowId: string) => `${script}-${rowId}`;
+/** 行を「じぶんで」でそろえたときの、プリンセスと宝石のシール */
+export const treasureId = (script: Script, rowId: string) => `${script}-${rowId}-gem`;
 
 const WEAK_RATE = 0.5;
 const WEAK_MAX = 10;
@@ -148,29 +161,50 @@ export class Store {
     this.save();
   }
 
-  /** 書けたことを記録し、行がそろって新しくもらえたシールがあれば返す。 */
-  recordClear(char: string, now = new Date()): string | null {
+  isMastered(char: string): boolean {
+    return (this.data.kana[char]?.frees ?? 0) > 0;
+  }
+
+  /**
+   * 書けたことを記録し、新しくもらえたシールを返す。
+   * 「じぶんで」なら宝石も1つ増え、行がそろうと特別なシールになる。
+   */
+  recordClear(char: string, step: 'trace' | 'free' = 'trace', now = new Date()): string[] {
     const r = this.record(char);
     r.plays++;
     r.cleared = true;
     r.lastPlayed = now.toISOString();
-    let earned: string | null = null;
+    if (step === 'free') {
+      r.frees++;
+      this.data.gems++;
+    }
+    const earned: string[] = [];
     const place = rowOf(char);
     if (place) {
-      const id = stickerId(place.script, place.row.id);
-      const complete = rowChars(place.row, place.script).every((c) => this.isCleared(c));
-      if (complete && !this.data.stickers.includes(id)) {
+      const { script, row } = place;
+      const give = (id: string, complete: boolean) => {
+        if (!complete || this.data.stickers.includes(id)) return;
         this.data.stickers.push(id);
-        earned = id;
-      }
+        earned.push(id);
+      };
+      give(stickerId(script, row.id), row.chars.every((c) => this.isCleared(c)));
+      give(treasureId(script, row.id), row.chars.every((c) => this.isMastered(c)));
     }
     this.save();
     return earned;
   }
 
-  /** つまずきの多い順に最大10文字。きれいに書けるようになった文字は外れていく。 */
+  /** 漢字を、まちがえずに読めた。宝石が1つ増える */
+  recordRead(char: string): void {
+    this.record(char).reads++;
+    this.data.gems++;
+    this.save();
+  }
+
+  /** 今のコースで、つまずきの多い順に最大10文字。きれいに書けるようになった文字は外れていく。 */
   weakChars(): string[] {
     return Object.entries(this.data.kana)
+      .filter(([char]) => scriptOf(char) === this.data.script)
       .map(([char, r]) => ({
         char,
         rate: r.misses.reduce((a, b) => a + b, 0) / Math.max(1, r.plays),
@@ -183,8 +217,8 @@ export class Store {
 
   drawRandom(rng?: Rng): string[] {
     const { script, randomRows, randomQueue, settings, lastRandom } = this.data;
-    const rows = ROWS.filter((r) => randomRows[script].includes(r.id));
-    const pool = rows.flatMap((r) => rowChars(r, script));
+    const rows = rowsOf(script).filter((r) => randomRows[script].includes(r.id));
+    const pool = rows.flatMap((r) => r.chars);
     const key = `${script}:${rows.map((r) => r.id).join(',')}`;
     const result = draw(pool, settings.count, randomQueue[key], lastRandom, rng);
     // 使っていない範囲の並びは残さない
@@ -194,17 +228,18 @@ export class Store {
     return result.picked;
   }
 
-  /** 練習の記録とシールだけを消す。設定と名前は残す。 */
+  /** 練習の記録とシールと宝石だけを消す。設定と名前は残す。 */
   clearProgress(): void {
     const fresh = initialData();
     this.data.kana = fresh.kana;
     this.data.stickers = fresh.stickers;
+    this.data.gems = fresh.gems;
     this.data.randomQueue = fresh.randomQueue;
     this.data.lastRandom = fresh.lastRandom;
     this.save();
   }
 
   private record(char: string): KanaRecord {
-    return (this.data.kana[char] ??= { plays: 0, cleared: false, misses: [], lastPlayed: '' });
+    return (this.data.kana[char] ??= { plays: 0, cleared: false, frees: 0, reads: 0, misses: [], lastPlayed: '' });
   }
 }

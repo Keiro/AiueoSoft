@@ -1,6 +1,7 @@
-import { ROWS, type Script } from '../data/rows.ts';
-import { stickerId } from '../core/progress.ts';
+import { stickerId, treasureId } from '../core/progress.ts';
+import { COURSES, type Script } from '../data/rows.ts';
 import { art } from './dom.ts';
+import { TREASURES } from './treasures.ts';
 
 const INK = '#4b3b5a';
 
@@ -127,27 +128,131 @@ const KATA: Record<string, Sticker> = {
   },
 };
 
+const UPPER: Record<string, Sticker> = {
+  ae: {
+    label: 'りんご',
+    inner: `<path d="M50,30c-9,-9 -34,-6 -34,22c0,22 16,38 26,38c4,0 5,-2 8,-2s4,2 8,2c10,0 26,-16 26,-38c0,-28 -25,-31 -34,-22z" fill="#f0506e"/><path d="M50,30q-1,-12 5,-18" stroke="#a8683c" stroke-width="5" stroke-linecap="round" fill="none"/><path d="M55,20q12,-12 24,-4q-10,13 -24,4z" fill="#6cc36c"/>${face(6, 12)}`,
+  },
+  fj: {
+    label: 'おさかな',
+    inner: `<path d="M72,54l22,-19q5,19 0,38z" fill="#ff9a3c" stroke="#ff9a3c" stroke-width="4" stroke-linejoin="round"/><ellipse cx="44" cy="54" rx="37" ry="27" fill="#ffb25c"/><path d="M38,28q12,-14 24,2z" fill="#ff9a3c"/><path d="M58,36q9,18 0,36" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+      <circle cx="26" cy="48" r="4.4" fill="${INK}"/><circle cx="27.500" cy="46.500" r="1.500" fill="#fff"/><path d="M16,60q6,6 12,2" fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/><circle cx="35" cy="58" r="4.500" fill="#ff8f8f"/>`,
+  },
+  ko: {
+    label: 'レモン',
+    inner: `<path d="M12,58q4,-5 8,-10c10,-24 50,-26 62,-1q3,6 8,7q-3,6 -8,10c-12,24 -50,24 -61,1q-4,-5 -9,-7z" fill="#ffdf4d"/><path d="M50,30q-4,-14 12,-18q6,12 -12,18z" fill="#6cc36c"/>${face(4, 12)}`,
+  },
+  pt: {
+    label: 'ペンギン',
+    inner: `<ellipse cx="50" cy="54" rx="31" ry="37" fill="#4d6fa8"/><path d="M20,52q-13,12 -8,26q12,-4 13,-16zM80,52q13,12 8,26q-12,-4 -13,-16z" fill="#4d6fa8"/><path d="M50,42c-6,-9 -22,-6 -22,9c0,26 10,38 22,38s22,-12 22,-38c0,-15 -16,-18 -22,-9z" fill="#fff"/><path d="M36,91h10M54,91h10" stroke="#ff9a3c" stroke-width="7" stroke-linecap="round"/>${face(0, 11, 'M0,0')}<path d="M44,57h12l-6,7z" fill="#ff9a3c" stroke="#ff9a3c" stroke-width="2" stroke-linejoin="round"/>`,
+  },
+  uz: {
+    label: 'しまうま',
+    inner: `<path d="M28,34q-8,-14 0,-22q11,6 12,18zM72,34q8,-14 0,-22q-11,6 -12,18z" fill="#fff" stroke="${INK}" stroke-width="3"/><path d="M50,14q9,8 6,24h-12q-3,-16 6,-24z" fill="${INK}"/><path d="M50,28c18,0 27,12 26,28c-1,20 -12,34 -26,34s-25,-14 -26,-34c-1,-16 8,-28 26,-28z" fill="#fff"/><path d="M26,44l12,3M25,56l9,1M74,44l-12,3M75,56l-9,1M42,31l3,9M58,31l-3,9" stroke="${INK}" stroke-width="4.500" stroke-linecap="round"/><ellipse cx="50" cy="76" rx="18" ry="13" fill="#8f86a3"/><circle cx="43" cy="73" r="2" fill="${INK}"/><circle cx="57" cy="73" r="2" fill="${INK}"/><path d="M44,81q6,5 12,0" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="39" cy="54" r="3.800" fill="${INK}"/><circle cx="61" cy="54" r="3.800" fill="${INK}"/>`,
+  },
+};
+
+const LOWER: Record<string, Sticker> = {
+  ae: {
+    label: 'くるま',
+    inner: `<path d="M24,50l8,-19q2,-5 8,-5h22q5,0 8,4l12,20z" fill="#8fd0f2"/><path d="M52,28v20" stroke="#fff" stroke-width="4"/><rect x="9" y="47" width="82" height="28" rx="12" fill="#f0506e"/><g fill="${INK}"><circle cx="29" cy="76" r="11"/><circle cx="71" cy="76" r="11"/></g><circle cx="29" cy="76" r="4.500" fill="#fff"/><circle cx="71" cy="76" r="4.500" fill="#fff"/><g transform="translate(0,4)">${face(0, 11)}</g>`,
+  },
+  fj: {
+    label: 'ぶどう',
+    inner: `<path d="M50,26q0,-12 8,-16" stroke="#a8683c" stroke-width="5" stroke-linecap="round" fill="none"/><path d="M48,24q-22,-14 -28,4q14,12 28,-4z" fill="#6cc36c"/><g fill="#8f6bd6">${[[30, 36], [50, 34], [70, 36], [40, 53], [60, 53], [50, 71]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="13.500"/>`).join('')}</g><g fill="#b79bf0">${[[26, 31], [46, 29], [66, 31]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.500"/>`).join('')}</g><g>${face(0, 10).replaceAll(INK, '#fff')}</g>`,
+  },
+  ko: {
+    label: 'おつきさま',
+    inner: `<path d="M62,12a40,40 0 1 0 24,58a34,34 0 0 1 -24,-58z" fill="#ffd84d"/><g transform="translate(-14,4)">${face(4, 9)}</g><path d="M80,22l3,7l7,1l-5,5l1,7l-6,-3l-6,3l1,-7l-5,-5l7,-1z" fill="#ffb52e"/>`,
+  },
+  pt: {
+    label: 'おひさま',
+    inner: `<g stroke="#ff9a3c" stroke-width="8" stroke-linecap="round">${Array.from({ length: 10 }, (_, i) => { const a = (i * Math.PI) / 5; return `<path d="M${(50 + 33 * Math.cos(a)).toFixed(1)},${(52 + 33 * Math.sin(a)).toFixed(1)}L${(50 + 42 * Math.cos(a)).toFixed(1)},${(52 + 42 * Math.sin(a)).toFixed(1)}"/>`; }).join('')}</g><circle cx="50" cy="52" r="28" fill="#ffc93c"/>${face(-1, 11)}`,
+  },
+  uz: {
+    label: 'くじら',
+    inner: `<path d="M46,24q-2,-12 -14,-12M46,24q2,-12 14,-12" stroke="#7cc7ec" stroke-width="6" stroke-linecap="round" fill="none"/><path d="M10,60c0,-24 20,-32 38,-32c22,0 28,18 36,16q-4,-12 2,-18q4,6 10,6q-1,14 -8,20c-2,20 -16,34 -40,34c-24,0 -38,-10 -38,-26z" fill="#4f9fd6"/><path d="M12,68q18,10 44,2q-6,16 -20,16q-18,-2 -24,-18z" fill="#e3f3fb"/><circle cx="30" cy="54" r="4" fill="${INK}"/><circle cx="31.400" cy="52.600" r="1.400" fill="#fff"/><circle cx="38" cy="61" r="4.500" fill="#ff9aa2" opacity=".8"/><path d="M14,64q6,3 10,1" stroke="${INK}" stroke-width="2.400" stroke-linecap="round" fill="none"/>`,
+  },
+};
+
+const KANJI: Record<string, Sticker> = {
+  n1: {
+    label: 'てんとうむし',
+    inner: `<path d="M38,24q-4,-12 -12,-12M62,24q4,-12 12,-12" stroke="${INK}" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="50" cy="32" r="18" fill="${INK}"/><circle cx="50" cy="60" r="32" fill="#f0506e"/><path d="M50,28v64" stroke="${INK}" stroke-width="4"/><g fill="${INK}"><circle cx="33" cy="50" r="5.500"/><circle cx="67" cy="50" r="5.500"/><circle cx="31" cy="69" r="5.500"/><circle cx="69" cy="69" r="5.500"/><circle cx="41" cy="82" r="4"/><circle cx="59" cy="82" r="4"/></g><g fill="#fff"><circle cx="43" cy="25" r="4"/><circle cx="57" cy="25" r="4"/></g><g fill="${INK}"><circle cx="43.500" cy="25.500" r="2"/><circle cx="56.500" cy="25.500" r="2"/></g>`,
+  },
+  n2: {
+    label: 'ちょうちょ',
+    inner: `<g fill="#ffa7c4"><ellipse cx="28" cy="36" rx="22" ry="20" transform="rotate(25 28 36)"/><ellipse cx="72" cy="36" rx="22" ry="20" transform="rotate(-25 72 36)"/></g><g fill="#ffc93c"><ellipse cx="32" cy="68" rx="17" ry="16"/><ellipse cx="68" cy="68" rx="17" ry="16"/></g><g fill="#fff" opacity=".75"><circle cx="25" cy="35" r="8"/><circle cx="75" cy="35" r="8"/><circle cx="31" cy="69" r="6"/><circle cx="69" cy="69" r="6"/></g><path d="M47,24q-3,-12 -12,-14M53,24q3,-12 12,-14" stroke="${INK}" stroke-width="3" stroke-linecap="round" fill="none"/><rect x="44" y="34" width="12" height="52" rx="6" fill="#a8683c"/><circle cx="50" cy="32" r="13" fill="#ffe3c2"/><g transform="translate(20,0) scale(.6)">${face(0, 9)}</g>`,
+  },
+  week: {
+    label: 'きんぎょ',
+    inner: `<path d="M66,54q18,-26 28,-14q2,12 -10,14q12,4 8,18q-14,8 -26,-18z" fill="#ff8f6b"/><ellipse cx="42" cy="54" rx="32" ry="25" fill="#f0503c"/><path d="M34,30q12,-16 26,2zM40,76q4,14 18,12q0,-10 -8,-14z" fill="#ff8f6b"/><path d="M52,40q8,14 0,28" stroke="#ff8f6b" stroke-width="5" stroke-linecap="round" fill="none"/><circle cx="26" cy="49" r="6.500" fill="#fff"/><circle cx="25.500" cy="49.500" r="3.800" fill="${INK}"/><path d="M13,61q6,5 11,1" stroke="${INK}" stroke-width="2.400" stroke-linecap="round" fill="none"/><g fill="none" stroke="#7cc7ec" stroke-width="3"><circle cx="12" cy="30" r="5"/><circle cx="22" cy="17" r="3.500"/></g>`,
+  },
+  nature: {
+    label: 'ふじさん',
+    inner: `<circle cx="76" cy="24" r="12" fill="#f0506e"/><path d="M6,86L38,28q12,-7 24,0L94,86z" fill="#5a8fd6" stroke="#5a8fd6" stroke-width="4" stroke-linejoin="round"/><path d="M38,28q12,-7 24,0l10,18l-8,7l-7,-7l-7,9l-7,-9l-7,7l-8,-7z" fill="#fff"/>${face(17, 11, 'M46,78q4,4 8,0')}`,
+  },
+  body: {
+    label: 'ゆきだるま',
+    inner: `<circle cx="50" cy="68" r="26" fill="#fff"/><circle cx="50" cy="36" r="20" fill="#fff"/><path d="M34,20h32l-4,-14h-24z" fill="#f0506e"/><path d="M29,21h42" stroke="#c93a56" stroke-width="5" stroke-linecap="round"/><path d="M32,50q18,9 36,0l0,7q-18,9 -36,0z" fill="#3ba3dc"/><path d="M60,56l5,16l8,-3l-5,-15z" fill="#3ba3dc"/><path d="M25,66l-15,-9M75,66l15,-9" stroke="#a8683c" stroke-width="4" stroke-linecap="round"/><g transform="translate(10,-5) scale(.8)">${face(0, 9)}</g><g fill="${INK}"><circle cx="50" cy="72" r="2.500"/><circle cx="50" cy="82" r="2.500"/></g>`,
+  },
+  size: {
+    label: 'ぞう',
+    inner: `<ellipse cx="21" cy="48" rx="17" ry="22" fill="#8fb6d9"/><ellipse cx="79" cy="48" rx="17" ry="22" fill="#8fb6d9"/><ellipse cx="21" cy="49" rx="10" ry="14" fill="#ffc4cf"/><ellipse cx="79" cy="49" rx="10" ry="14" fill="#ffc4cf"/><ellipse cx="50" cy="46" rx="27" ry="29" fill="#a8c8e6"/><path d="M50,54v24q0,12 12,10" fill="none" stroke="#a8c8e6" stroke-width="15" stroke-linecap="round"/><path d="M44,66h12M44,74h12" stroke="#7fa6c9" stroke-width="2.400" stroke-linecap="round"/>${face(-5, 13, 'M0,0')}`,
+  },
+  life: {
+    label: 'かめ',
+    inner: `<g fill="#9fdc8c"><circle cx="22" cy="80" r="9"/><circle cx="66" cy="80" r="9"/><circle cx="80" cy="50" r="16"/><path d="M6,72l12,-6v10z"/></g><path d="M10,74a35,38 0 0 1 70,0q0,5 -5,5h-60q-5,0 -5,-5z" fill="#4f9f5c"/><path d="M45,38l13,10l-5,15h-16l-5,-15zM32,48l-15,6M58,48l14,6M37,63l-8,14M53,63l8,14" fill="none" stroke="#9fdc8c" stroke-width="3.500" stroke-linejoin="round" stroke-linecap="round"/><circle cx="76" cy="47" r="3" fill="${INK}"/><circle cx="87" cy="47" r="3" fill="${INK}"/><path d="M78,55q3.500,3 7,0" stroke="${INK}" stroke-width="2.200" stroke-linecap="round" fill="none"/><circle cx="72" cy="54" r="3" fill="#ff9aa2"/><circle cx="91" cy="54" r="3" fill="#ff9aa2"/>`,
+  },
+  color: {
+    label: 'にじ',
+    inner: `<g fill="none" stroke-width="7.500">${['#f0506e', '#ff9a3c', '#ffd84d', '#6cc36c', '#3ba3dc', '#9b7be0'].map((c, i) => `<path d="M${10 + i * 7},74a${40 - i * 7},${44 - i * 7} 0 0 1 ${80 - i * 14},0" stroke="${c}"/>`).join('')}</g><g fill="#fff"><circle cx="14" cy="76" r="12"/><circle cx="29" cy="72" r="13"/><circle cx="41" cy="79" r="9"/><circle cx="61" cy="79" r="9"/><circle cx="72" cy="72" r="13"/><circle cx="87" cy="76" r="12"/></g><g transform="translate(-6,34) scale(.7)">${face(0, 8)}</g><g transform="translate(37,34) scale(.7)">${face(0, 8)}</g>`,
+  },
+};
+
 export interface StickerInfo {
   id: string;
+  script: Script;
+  /** 「じぶんで」でもらえる特別なシール */
+  treasure: boolean;
   label: string;
-  color: string;
 }
 
-export const STICKERS: StickerInfo[] = (['hira', 'kata'] as Script[]).flatMap((script) =>
-  ROWS.map((r) => ({
-    id: stickerId(script, r.id),
-    label: (script === 'hira' ? HIRA : KATA)[r.id]!.label,
-    color: r.color,
-  })),
-);
+const FRIENDS: Record<Script, Record<string, Sticker>> = { hira: HIRA, kata: KATA, upper: UPPER, lower: LOWER, kanji: KANJI };
+const drawings = new Map<string, { inner: string; color: string; treasure: boolean }>();
+
+export const STICKERS: StickerInfo[] = COURSES.flatMap(({ id: script, rows }) => [
+  ...rows.map((r) => {
+    const id = stickerId(script, r.id);
+    const { label, inner } = FRIENDS[script][r.id]!;
+    drawings.set(id, { inner, color: r.color, treasure: false });
+    return { id, script, treasure: false, label };
+  }),
+  ...rows.map((r, i) => {
+    const id = treasureId(script, r.id);
+    const { label, inner, color } = TREASURES[script][i]!;
+    drawings.set(id, { inner, color, treasure: true });
+    return { id, script, treasure: true, label };
+  }),
+]);
+
+const SPARKLE = 'M0,-9Q1,-1 9,0Q1,1 0,9Q-1,1 -9,0Q-1,-1 0,-9z';
 
 export function stickerArt(id: string): SVGSVGElement {
-  const [script, row] = id.split('-') as [Script, string];
-  const { inner } = (script === 'hira' ? HIRA : KATA)[row]!;
-  const { color } = ROWS.find((r) => r.id === row)!;
+  const { inner, color, treasure } = drawings.get(id)!;
+  if (!treasure) {
+    return art(
+      '-6 -6 112 112',
+      `<circle cx="50" cy="50" r="54" fill="#fff"/><circle cx="50" cy="50" r="49" fill="${color}" opacity=".28"/><g transform="translate(9,8) scale(.82)">${inner}</g>`,
+      'sticker',
+    );
+  }
+  // 特別なシールは、金のふちと、きらめき
   return art(
     '-6 -6 112 112',
-    `<circle cx="50" cy="50" r="54" fill="#fff"/><circle cx="50" cy="50" r="49" fill="${color}" opacity=".28"/><g transform="translate(9,8) scale(.82)">${inner}</g>`,
-    'sticker',
+    `<circle cx="50" cy="50" r="55" fill="#ffc93c"/><circle cx="50" cy="50" r="55" fill="none" stroke="#fff3b8" stroke-width="2.500" stroke-dasharray="26 20" stroke-linecap="round"/><circle cx="50" cy="50" r="49.500" fill="#fff"/><circle cx="50" cy="50" r="49.500" fill="${color}" opacity=".32"/>
+     <g transform="translate(8,7) scale(.84)">${inner}</g>
+     <g class="sparkles" fill="#fff" stroke="#ffc93c" stroke-width="1"><path transform="translate(14,24)" d="${SPARKLE}"/><path transform="translate(88,30) scale(.75)" d="${SPARKLE}"/><path transform="translate(84,80) scale(.9)" d="${SPARKLE}"/></g>`,
+    'sticker treasure',
   );
 }

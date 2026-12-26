@@ -1,22 +1,21 @@
 import { expect, test } from '@playwright/test';
-import { ROWS, rowChars, type Script } from '../src/data/rows.ts';
+import { COURSES, type Script } from '../src/data/rows.ts';
 import { press, saved, seed, swipe, write } from './helpers.ts';
 
-const stickers = ROWS.flatMap((r) => [`hira-${r.id}`, `kata-${r.id}`]);
-// 判定は機器によらないので、ひらがなは WebKit、カタカナは Chromium で1回ずつ確かめる
-const ENGINE: Record<Script, string> = { hira: 'webkit', kata: 'chromium' };
+const stickers = COURSES.flatMap((c) => c.rows.flatMap((r) => [`${c.id}-${r.id}`, `${c.id}-${r.id}-gem`]));
+// 判定は機器によらないので、コースごとに WebKit か Chromium のどちらかで1回ずつ確かめる
+const ENGINE: Record<Script, string> = { hira: 'webkit', kata: 'chromium', upper: 'webkit', lower: 'chromium', kanji: 'chromium' };
 
-// 92文字すべてを、実際の画面で最後まで書く
-for (const script of ['hira', 'kata'] as const)
+// すべての文字を、実際の画面で最後まで書く
+for (const { id: script, rows } of COURSES)
   test.describe(script, () => {
     test.skip(({ browserName }) => browserName !== ENGINE[script], '別のブラウザーで確かめる');
-    for (const row of ROWS)
-      test(`${rowChars(row, script).join('')} を、なぞる・じぶんで の両方で書ける`, async ({ page }) => {
-        const chars = rowChars(row, script);
+    for (const [r, { chars }] of rows.entries())
+      test(`${chars.join('')} を、なぞる・じぶんで の両方で書ける`, async ({ page }) => {
         await seed(page, { script, stickers });
         await page.goto('');
         await press(page, /えらんで/);
-        await page.locator('.row').nth(ROWS.indexOf(row)).click();
+        await page.locator('.row').nth(r).click();
         for (const [i, c] of chars.entries()) {
           if (i > 0) await page.locator('.tabs button').nth(i).click();
           await press(page, 'なぞる');
@@ -24,7 +23,8 @@ for (const script of ['hira', 'kata'] as const)
           await press(page, 'じぶんで');
           await write(page, 'free', c, swipe);
         }
-        const { kana } = await saved(page);
-        for (const c of chars) expect(kana[c], c).toMatchObject({ plays: 2, cleared: true, misses: [] });
+        const { kana, gems } = await saved(page);
+        for (const c of chars) expect(kana[c], c).toMatchObject({ plays: 2, frees: 1, cleared: true, misses: [] });
+        expect(gems).toBe(chars.length);
       });
   });

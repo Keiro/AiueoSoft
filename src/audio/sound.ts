@@ -1,4 +1,5 @@
 import type { Settings } from '../core/progress.ts';
+import { voiced } from '../data/rows.ts';
 
 /** 読みあげ(端末の日本語音声)と効果音(その場で合成)。どちらも使えない端末では黙って飛ばす。 */
 export class Sound {
@@ -29,7 +30,7 @@ export class Sound {
   speak(text: string): void {
     if (!this.settings().voice || !('speechSynthesis' in window)) return;
     if (!this.voice && speechSynthesis.getVoices().length > 0) return; // 日本語の声がない
-    const u = new SpeechSynthesisUtterance(text);
+    const u = new SpeechSynthesisUtterance(voiced(text));
     u.lang = 'ja-JP';
     if (this.voice) u.voice = this.voice;
     u.rate = 0.9;
@@ -53,6 +54,13 @@ export class Sound {
   success = () => this.play([[523, 0, 0.14], [659, 0.1, 0.14], [784, 0.2, 0.14], [1047, 0.3, 0.35]], 'triangle', 0.22);
   fanfare = () =>
     this.play([[523, 0, 0.12], [523, 0.13, 0.12], [523, 0.26, 0.12], [784, 0.4, 0.3], [659, 0.7, 0.16], [784, 0.86, 0.16], [1047, 1.02, 0.55]], 'triangle', 0.22);
+
+  /** 「じぶんで」で書けたときの、宝石がこぼれるような音 */
+  sparkle = () =>
+    this.play([[784, 0, 0.12], [988, 0.09, 0.12], [1175, 0.18, 0.12], [1568, 0.27, 0.3], [1319, 0.5, 0.1], [1568, 0.59, 0.1], [1976, 0.68, 0.12], [2349, 0.78, 0.6]], 'triangle', 0.2);
+  /** 特別なシールをもらったとき */
+  grand = () =>
+    this.play([[523, 0, 0.14], [659, 0.13, 0.14], [784, 0.26, 0.14], [1047, 0.39, 0.32], [880, 0.72, 0.14], [1047, 0.86, 0.14], [1319, 1, 0.3], [1568, 1.3, 0.8], [1047, 1.3, 0.8], [2093, 1.6, 0.6]], 'triangle', 0.2);
 
   private pickVoice(): void {
     const ja = speechSynthesis.getVoices().filter((v) => /^ja([-_]|$)/i.test(v.lang));

@@ -1,4 +1,4 @@
-// KanjiVG の SVG から画ごとの線を取り出し、src/data/strokes.json を作る。
+// KanjiVG の SVG から画ごとの線を取り出し、自作のアルファベットと合わせて src/data/strokes.json を作る。
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
@@ -18,6 +18,8 @@ for (const file of readdirSync(srcDir).filter((f) => f.endsWith('.svg')).sort())
   if (strokes.length === 0) throw new Error(`${file}: 線が見つかりません`);
   out[char] = strokes.map(({ no, d }) => overrides[char]?.[no] ?? d);
 }
+
+Object.assign(out, JSON.parse(readFileSync(new URL('data/alphabet.json', root), 'utf8')));
 
 writeFileSync(new URL('src/data/strokes.json', root), JSON.stringify(out, null, 1) + '\n');
 console.log(`${Object.keys(out).length} 文字を書き出しました`);

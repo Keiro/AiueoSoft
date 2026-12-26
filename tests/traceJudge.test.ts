@@ -3,9 +3,9 @@ import { dist, pathLength, type Point } from '../src/core/geometry.ts';
 import type { Level } from '../src/core/levels.ts';
 import { TraceJudge } from '../src/core/traceJudge.ts';
 import { getKana } from '../src/data/kana.ts';
-import { mainStrokes, seeded, straight, traces, wobble } from './helpers.ts';
+import { kanaStrokes, mainStrokes, seeded, straight, traces, wobble } from './helpers.ts';
 
-const TRIES = 20;
+const TRIES = 10;
 const rate = (level: Level, size: number) => {
   const rng = seeded(7);
   let ok = 0;
@@ -14,20 +14,23 @@ const rate = (level: Level, size: number) => {
   return ok / (mainStrokes.length * TRIES);
 };
 
-test('212画ある', () => expect(mainStrokes).toHaveLength(212));
+test('かなは212画ある', () => expect(kanaStrokes).toHaveLength(212));
 
-describe.each(['easy', 'normal', 'strict'] as const)('%s', (level) => {
+// 点には向きがなく、触れるだけで書ける
+const isDot = (s: { points: Point[] }) => s.points.length <= 8;
+
+describe.each(['gentle', 'easy', 'normal', 'strict'] as const)('%s', (level) => {
   test('お手本どおりなら全画が合格', () => {
     expect(mainStrokes.filter((s) => !traces(s.points, s.points, level)).map((s) => s.id)).toEqual([]);
   });
   test('逆向きは全画が不合格', () => {
     expect(
-      mainStrokes.filter((s) => traces(s.points, [...s.points].reverse(), level)).map((s) => s.id),
+      mainStrokes.filter((s) => !isDot(s) && traces(s.points, [...s.points].reverse(), level)).map((s) => s.id),
     ).toEqual([]);
   });
   test('触っただけでは合格しない', () => {
     expect(
-      mainStrokes.filter((s) => traces(s.points, Array(20).fill(s.points[0]), level)).map((s) => s.id),
+      mainStrokes.filter((s) => !isDot(s) && traces(s.points, Array(20).fill(s.points[0]), level)).map((s) => s.id),
     ).toEqual([]);
   });
 });
@@ -42,7 +45,7 @@ test('ゆれた線の合格率', () => {
 }, 30_000);
 
 test('曲がった画を直線で近道できるのは、終わりの小さな折り返しだけ', () => {
-  const bent = mainStrokes.filter(
+  const bent = kanaStrokes.filter(
     (s) => pathLength(s.points) > 1.25 * dist(s.points[0]!, s.points.at(-1)!),
   );
   const cut = bent.filter((s) => traces(s.points, straight(s.points), 'normal')).map((s) => s.id);

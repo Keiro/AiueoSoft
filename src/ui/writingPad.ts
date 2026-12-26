@@ -3,11 +3,12 @@ import { BOX, dist, pathLength, type Point } from '../core/geometry.ts';
 import type { Level } from '../core/levels.ts';
 import { TraceJudge } from '../core/traceJudge.ts';
 import { getKana, type Kana, type Stroke } from '../data/kana.ts';
+import { scriptOf } from '../data/rows.ts';
 import { h, s } from './dom.ts';
 import { strokeWidth } from './glyph.ts';
 
 export type Step = 'trace' | 'free';
-export type Trouble = 'start' | 'reverse' | 'order' | 'lost' | 'shape';
+export type Trouble = 'start' | 'reverse' | 'order' | 'lost' | 'shape' | 'more';
 
 export interface PadEvents {
   /** i 画目を待っている */
@@ -15,13 +16,14 @@ export interface PadEvents {
   onStroke(i: number): void;
   /** 書こうとしてつまずいた */
   onMiss(i: number, why: Trouble): void;
-  /** 違う場所に触れただけ(つまずきには数えない) */
+  /** 違う場所に触れた、途中で指を離した、など(つまずきには数えない) */
   onNudge(why: Trouble): void;
   onComplete(): void;
 }
 
 const WIDTH = 10;
 const DEMO_SPEED = 62; // 1秒に進む長さ
+const JOIN = 22; // 途中で離した線の、続きとみなす近さ
 const HELP_AFTER = 3; // この回数つまずくごとに、その画のお手本を動かす
 
 const toPath = (points: readonly Point[]): string => {
@@ -36,12 +38,22 @@ const toPath = (points: readonly Point[]): string => {
   return `${d}L${f(points.at(-1)!)}`;
 };
 
+/** 書く場所の下にひく線。英字は四線(下から2番目が基準線)、ほかは十字 */
+function ruledLines(char: string): SVGPathElement[] {
+  const across = (y: number, cls: string) => s('path', { class: cls, d: `M4,${y}H${BOX - 4}` });
+  const script = scriptOf(char);
+  if (script === 'upper') return [across(17, 'rule'), across(54.5, 'rule dash'), across(92, 'rule base')];
+  if (script === 'lower') return [across(8, 'rule'), across(36, 'rule dash'), across(72, 'rule base'), across(101, 'rule')];
+  return [s('path', { class: 'cross', d: `M${BOX / 2},4V${BOX - 4}M4,${BOX / 2}H${BOX - 4}` })];
+}
+
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** 指で書く場所。入力を受けて判定し、結果を描く。 */
 export class WritingPad {
   readonly el: HTMLElement;
   private readonly svg: SVGSVGElement;
+  private readonly lines = s('g', {});
   private readonly guide = s('g', { class: 'guide' });
   private readonly done = s('g', { class: 'done' });
   private readonly active = s('g', { class: 'active' });
@@ -60,6 +72,8 @@ export class WritingPad {
   private ink: SVGPathElement | null = null;
   private drawn: Point[] = [];
   private offsets: Point[] = [];
+  /** 途中で指を離した線。近くから書きはじめたら、続きとしてつなげる */
+  private partial: Point[] | null = null;
 
   private pointer: number | null = null;
   private mode: 'write' | 'astray' | 'ignore' = 'ignore';
@@ -75,7 +89,7 @@ export class WritingPad {
     this.svg = s(
       'svg',
       { viewBox: `0 0 ${BOX} ${BOX}`, class: 'pad-svg' },
-      s('path', { class: 'cross', d: `M${BOX / 2},4V${BOX - 4}M4,${BOX / 2}H${BOX - 4}` }),
+      this.lines,
       this.guide,
       this.done,
       this.active,
@@ -100,7 +114,9 @@ export class WritingPad {
     this.index = 0;
     this.finished = false;
     this.offsets = [];
+    this.partial = null;
     this.pointer = null;
+    this.lines.replaceChildren(...ruledLines(char));
     this.el.dataset.char = char;
     this.el.dataset.step = step;
     delete this.el.dataset.finished;
@@ -140,11 +156,16 @@ export class WritingPad {
   }
 
   private shape(): SVGPathElement[] {
-    return this.kana!.strokes.map((st) => s('path', { d: st.d, 'stroke-width': strokeWidth(st, WIDTH) }));
+    return this.kana!.strokes.map((st, i) => s('path', { d: st.d, 'stroke-width': this.width(i) }));
+  }
+
+  private width(i = this.index): number {
+    return strokeWidth(this.kana!, i, WIDTH);
   }
 
   private begin(): void {
     this.misses = 0;
+    this.partial = null;
     this.el.dataset.stroke = String(this.index);
     this.active.replaceChildren();
     this.marker.replaceChildren();
@@ -152,7 +173,7 @@ export class WritingPad {
     if (this.step === 'trace') {
       const st = this.stroke;
       this.judge = new TraceJudge(st.points, this.level);
-      this.ink = s('path', { d: st.d, class: 'ink', 'stroke-width': strokeWidth(st, WIDTH) });
+      this.ink = s('path', { d: st.d, class: 'ink', 'stroke-width': this.width() });
       this.active.append(this.ink, ...this.route(st));
       this.drawInk();
       this.mark(false);
@@ -220,12 +241,26 @@ export class WritingPad {
 
     if (this.step === 'free') {
       this.mode = 'write';
+      const before = this.partial;
+      this.partial = null;
+      if (before && dist(before.at(-1)!, p) <= JOIN) {
+        this.drawn = [...before, p];
+        this.marker.replaceChildren();
+        this.ink!.setAttribute('d', toPath(this.drawn));
+        return;
+      }
+      if (before) this.marker.replaceChildren();
       this.drawn = [p];
-      this.ink = s('path', { class: 'ink', 'stroke-width': strokeWidth(this.stroke, WIDTH * 0.8), d: toPath([p, p]) });
+      this.ink = s('path', { class: 'ink', 'stroke-width': this.width() * 0.8, d: toPath([p, p]) });
       this.active.replaceChildren(this.ink);
       return;
     }
     if (this.judge!.down(p)) {
+      if (this.judge!.isDot) {
+        this.mode = 'ignore';
+        this.acceptTrace();
+        return;
+      }
       this.mode = 'write';
       this.marker.replaceChildren();
     } else {
@@ -265,7 +300,11 @@ export class WritingPad {
     if (result === 'tracing') return;
     this.mode = 'ignore'; // 書き終えたら、指を離すまでの動きは見ない
     if (result === 'reverse') this.miss('reverse');
-    else this.accept(s('path', { d: this.stroke.d, 'stroke-width': strokeWidth(this.stroke, WIDTH) }));
+    else this.acceptTrace();
+  }
+
+  private acceptTrace(): void {
+    this.accept(s('path', { d: this.stroke.d, 'stroke-width': this.width() }));
   }
 
   private onUp = (e: PointerEvent): void => {
@@ -301,7 +340,8 @@ export class WritingPad {
 
   private checkFree(): void {
     const model = this.stroke.points;
-    if (pathLength(this.drawn) < Math.min(5, 0.4 * (model.length - 1))) {
+    // i の点は、触れるだけでよい。ほかの画は、触れただけなら書いたことにしない
+    if (model.length > 8 && pathLength(this.drawn) < Math.min(5, 0.4 * (model.length - 1))) {
       this.active.replaceChildren();
       return;
     }
@@ -313,6 +353,11 @@ export class WritingPad {
     if (result.ok) {
       this.offsets.push(result.offset);
       this.accept(this.ink!);
+    } else if (result.reason === 'partial') {
+      this.partial = this.drawn;
+      const [cx, cy] = this.drawn.at(-1)!;
+      this.marker.replaceChildren(s('circle', { class: 'halo glow', cx, cy, r: 7 }));
+      this.events.onNudge('more');
     } else {
       const wrong = this.ink!;
       wrong.classList.add('fade');
@@ -373,7 +418,7 @@ export class WritingPad {
     if (run !== this.demoRun) return Promise.resolve(false);
     const st = this.kana!.strokes[i]!;
     const end = st.points.length - 1;
-    const line = s('path', { d: st.d, class: 'demo-ink', 'stroke-width': strokeWidth(st, WIDTH) });
+    const line = s('path', { d: st.d, class: 'demo-ink', 'stroke-width': this.width(i) });
     const pen = s('circle', { class: 'pen', r: 5 });
     const start = st.points[0]!;
     this.demoLayer.append(line);

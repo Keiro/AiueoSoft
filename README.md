@@ -1,6 +1,6 @@
 # ゆびで あいうえお
 
-ひらがなとカタカナの書き順を、画面を指でなぞって覚えるソフトです。幼稚園〜小学校低学年向けで、iPad・Android・Mac で動きます。
+ひらがな・カタカナ・アルファベット・漢字の書き順を、画面を指でなぞって覚えるソフトです。幼稚園〜小学校低学年向けで、iPad・Android・Mac で動きます。
 
 ![ホーム画面](docs/images/home.png)
 
@@ -33,5 +33,6 @@ npm run e2e        # 画面のテスト(先に build が必要。初回は npx p
 
 ## 使っているデータ
 
-- 書き順データ: [KanjiVG](https://kanjivg.tagaini.net/) © Ulrich Apel、[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)。画ごとの線を取り出して加工しています。`data/` と `src/data/strokes.json` は同じ条件で提供します([詳細](data/LICENSE))。
+- 書き順データ(ひらがな・カタカナ・漢字): [KanjiVG](https://kanjivg.tagaini.net/) © Ulrich Apel、[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)。画ごとの線を取り出して加工しています。`data/` と `src/data/strokes.json` は同じ条件で提供します([詳細](data/LICENSE))。
+- アルファベットの線(`data/alphabet.json`)は、このソフト用に作ったものです。
 - フォント: M PLUS Rounded 1c、[SIL Open Font License 1.1](src/assets/fonts/OFL.txt)。使う文字だけを抜き出しています。

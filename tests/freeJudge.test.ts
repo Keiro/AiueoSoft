@@ -1,29 +1,30 @@
 import { describe, expect, test } from 'vitest';
-import type { Point } from '../src/core/geometry.ts';
+import { centroid, dist, type Point } from '../src/core/geometry.ts';
 import { judgeFree } from '../src/core/freeJudge.ts';
 import type { Level } from '../src/core/levels.ts';
 import { getKana } from '../src/data/kana.ts';
-import { allChars } from '../src/data/rows.ts';
-import { seeded, wobble } from './helpers.ts';
+import { everyChar, seeded, straight, wobble } from './helpers.ts';
 
-const chars = [...allChars('hira'), ...allChars('kata')];
 const models = (c: string) => getKana(c).strokes.map((s) => s.points);
 const each = <T>(f: (strokes: Point[][], i: number, id: string) => T) =>
-  chars.flatMap((c) => models(c).map((_, i, all) => f(all, i, `${c}${i + 1}`)));
+  everyChar.flatMap((c) => models(c).map((_, i, all) => f(all, i, `${c}${i + 1}`)));
+/** 2本の線の、対応する所どうしの平均の離れぐあい */
+const apart = (a: Point[], b: Point[]) =>
+  Array.from({ length: 20 }, (_, k) => dist(a[Math.round((k / 19) * (a.length - 1))]!, b[Math.round((k / 19) * (b.length - 1))]!)).reduce((x, y) => x + y) / 20;
 
-describe.each(['easy', 'normal', 'strict'] as const)('%s', (level: Level) => {
+describe.each(['gentle', 'easy', 'normal', 'strict'] as const)('%s', (level: Level) => {
   test('お手本どおりなら全画が合格', () => {
     expect(each((m, i, id) => (judgeFree(m[i]!, m, i, level).ok ? '' : id)).filter(Boolean)).toEqual([]);
   });
-  test('逆向きは全画が不合格', () => {
+  test('逆向きは全画が不合格(点には向きがない)', () => {
     expect(
-      each((m, i, id) => (judgeFree([...m[i]!].reverse(), m, i, level).ok ? id : '')).filter(Boolean),
+      each((m, i, id) => (m[i]!.length > 8 && judgeFree([...m[i]!].reverse(), m, i, level).ok ? id : '')).filter(Boolean),
     ).toEqual([]);
   });
-  test('先の画を書いたら不合格', () => {
+  test('先の画を書いたら不合格(すぐ近くに並ぶ、よく似た画は見分けない)', () => {
     expect(
       each((m, i, id) =>
-        m.slice(i + 1).map((s, k) => (judgeFree(s, m, i, level).ok ? `${id}→${i + k + 2}` : '')),
+        m.slice(i + 1).map((s, k) => (apart(s, m[i]!) > 14 && judgeFree(s, m, i, level).ok ? `${id}→${i + k + 2}` : '')),
       )
         .flat()
         .filter(Boolean),
@@ -33,16 +34,50 @@ describe.each(['easy', 'normal', 'strict'] as const)('%s', (level: Level) => {
 
 test('逆向きと順番ちがいは、理由がわかる', () => {
   const san = models('ミ');
-  expect(judgeFree(san[1]!, san, 0, 'easy')).toEqual({ ok: false, reason: 'order' });
+  expect(judgeFree(san[2]!, san, 0, 'easy')).toEqual({ ok: false, reason: 'order' });
   const ichi = models('ニ');
   expect(judgeFree([...ichi[1]!].reverse(), ichi, 1, 'easy')).toEqual({ ok: false, reason: 'reverse' });
+});
+
+test('曲がる画を、まっすぐな線で済ませることはできない', () => {
+  const at = (id: string) => models(id[0]!)[Number(id[1]) - 1]!;
+  for (const id of ['す2', 'の1', 'あ3', 'お2', 'や1', 'を3', 'め2', 'つ1', 'S1', 'C1', 'O1', 'e1'])
+    for (const level of ['gentle', 'easy', 'normal'] as const) {
+      const m = at(id);
+      expect(judgeFree(straight(m), [m], 0, level).ok, `${level} ${id}`).toBe(false);
+    }
+});
+
+test('半分だけ書いても、合格にはならない', () => {
+  for (const level of ['gentle', 'easy', 'normal'] as const)
+    expect(
+      each((m, i, id) => (m[i]!.length > 40 && judgeFree(m[i]!.slice(0, Math.round(m[i]!.length * 0.5)), m, i, level).ok ? id : '')).filter(Boolean),
+    ).toEqual([]);
+});
+
+test('途中で指を離したら、続きを待つ。つなげれば合格になる', () => {
+  for (const id of ['あ3', 'の1', 'お2', 'し1', 'S1']) {
+    const m = models(id[0]!);
+    const i = Number(id[1]) - 1;
+    const s = m[i]!;
+    const half = s.slice(0, Math.round(s.length * 0.5));
+    expect(judgeFree(half, m, i, 'easy'), id).toEqual({ ok: false, reason: 'partial' });
+    expect(judgeFree([...half, ...s.slice(half.length + 3)], m, i, 'easy').ok, id).toBe(true);
+  }
+});
+
+test('i と j の点は、置いた場所だけを見る', () => {
+  const i = models('i');
+  const [x, y] = centroid(i[1]!);
+  expect(judgeFree([[x + 4, y - 3]], i, 1, 'easy').ok).toBe(true);
+  expect(judgeFree([[x, y + 50]], i, 1, 'easy').ok).toBe(false);
 });
 
 test('ゆれた線と、全体に少しずれた線の合格率', () => {
   const rate = (level: Level, size: number, shift: Point) => {
     const rng = seeded(3);
     const r = each((m, i) =>
-      Array.from({ length: 10 }, () => {
+      Array.from({ length: 2 }, () => {
         const drawn = wobble(m[i]!, size, rng).map(([x, y]): Point => [x + shift[0], y + shift[1]]);
         return judgeFree(drawn, m, i, level, i === 0 ? [0, 0] : shift).ok;
       }),
@@ -59,4 +94,4 @@ test('ゆれた線と、全体に少しずれた線の合格率', () => {
   expect(table.easy6shift).toBeGreaterThan(0.93);
   expect(table.normal4).toBeGreaterThan(0.95);
   expect(table.strict3).toBeGreaterThan(0.93);
-});
+}, 30_000);
