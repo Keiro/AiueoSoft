@@ -4,7 +4,12 @@ import { FREE, type Level } from './levels.ts';
 export type FreeResult =
   | { ok: true; offset: Point }
   /** partial: 途中までは合っている。続きを書けばよい */
-  | { ok: false; reason: 'reverse' | 'order' | 'shape' | 'partial' };
+  | {
+      ok: false;
+      reason: 'reverse' | 'order' | 'shape' | 'partial';
+      /** お手本からの遠さ。前の回と比べて「さっきより じょうず」と言えるかを決める */
+      gap: number;
+    };
 
 const N = 40;
 /** 対応のずれをどこまで許すか(点の数) */
@@ -156,8 +161,35 @@ export function judgeFree(
   level: Level,
   drift: Point = [0, 0],
 ): FreeResult {
-  const rule = FREE[level];
   const target = strokes[index]!;
+  const length = pathLength(target);
+  if (!isSmallCircle(target, length)) return judgeAs(target, drawn, strokes, index, level, drift);
+  // 半濁音の丸は、どこから書きはじめても、どちら回りでもよい。書いた線の始点に近い所から始まる丸と比べる
+  const cu = centroid(drawn);
+  const cm = centroid(target);
+  const angle = (p: Point, c: Point) => Math.atan2(p[1] - c[1], p[0] - c[0]);
+  const from = angle(drawn[0]!, cu);
+  const n = target.length - 1;
+  let start = 0;
+  let near = Infinity;
+  target.forEach((p, i) => {
+    const d = Math.abs(Math.atan2(Math.sin(angle(p, cm) - from), Math.cos(angle(p, cm) - from)));
+    if (d < near) [near, start] = [d, i];
+  });
+  const round = Array.from({ length: n + 1 }, (_, k) => target[(start + k) % n]!);
+  const clockwise = judgeAs(round, drawn, strokes, index, level, drift);
+  return clockwise.ok ? clockwise : judgeAs([...round].reverse(), drawn, strokes, index, level, drift);
+}
+
+function judgeAs(
+  target: readonly Point[],
+  drawn: readonly Point[],
+  strokes: readonly (readonly Point[])[],
+  index: number,
+  level: Level,
+  drift: Point,
+): FreeResult {
+  const rule = FREE[level];
   const modelLength = pathLength(target);
   const cm = centroid(target);
 
@@ -166,7 +198,7 @@ export function judgeFree(
     const cu = centroid(drawn);
     const offset: Point = [cu[0] - cm[0], cu[1] - cm[1]];
     const ok = dist(offset, drift) <= rule.offset * 0.6 && pathLength(drawn) < 26;
-    return ok ? { ok, offset } : { ok: false, reason: 'shape' };
+    return ok ? { ok, offset } : { ok: false, reason: 'shape', gap: dist(offset, drift) };
   }
 
   const model = resampleTo(target, N);
@@ -176,14 +208,17 @@ export function judgeFree(
   // 小さい画ほど、わずかなずれでも別の形になる
   const limit = Math.min(rule.shape, Math.max(rule.shape * 0.45, modelLength * 0.13));
   const offset = dist(forward.shift, drift);
+  const fail = (reason: 'reverse' | 'order' | 'shape' | 'partial'): FreeResult => ({ ok: false, reason, gap: forward.cost + offset * 0.3 });
 
   // まだ書いていない別の画のほうが、はっきり近い
   // 「青」の横線のように近くに並ぶ画は、見分けられないので順番ちがいとは言わない
   const here = match(mine, move(model, drift), 0).cost;
   if (here > 9) {
-    for (const other of strokes.slice(index + 1)) {
-      const there = match(mine, move(resampleTo(other, N), drift), 0).cost;
-      if (there < 9 && there < 0.45 * here) return { ok: false, reason: 'order' };
+    for (const later of strokes.slice(index + 1)) {
+      const other = resampleTo(later, N);
+      if (match(model, other, 0).cost < 12) continue; // 濁点の2つの点など
+      const there = match(mine, move(other, drift), 0).cost;
+      if (there < 9 && there < 0.45 * here) return fail('order');
     }
   }
 
@@ -197,9 +232,9 @@ export function judgeFree(
     const against = (v[0] - u[0]) * (b[0] - a[0]) + (v[1] - u[1]) * (b[1] - a[1]) < 0;
     const backward = fit(mine, [...model].reverse(), rule.tail).cost;
     if (straight ? against && backward <= limit * 1.5 : backward < 0.6 * forward.cost && backward <= limit * 1.3) {
-      return { ok: false, reason: 'reverse' };
+      return fail('reverse');
     }
-    if (straight && against) return { ok: false, reason: 'shape' };
+    if (straight && against) return fail('shape');
   }
 
   if (
@@ -216,7 +251,7 @@ export function judgeFree(
   if (modelLength > 40 && lengthRatio > 0.12 && lengthRatio < 0.85) {
     const begun = resampleTo(target.slice(0, Math.max(2, Math.ceil(target.length * Math.min(1, lengthRatio)))), N);
     const part = fit(mine, begun, 0.3);
-    if (part.cost <= limit && dist(part.shift, drift) <= rule.offset) return { ok: false, reason: 'partial' };
+    if (part.cost <= limit && dist(part.shift, drift) <= rule.offset) return fail('partial');
   }
-  return { ok: false, reason: 'shape' };
+  return fail('shape');
 }

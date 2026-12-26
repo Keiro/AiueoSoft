@@ -27,14 +27,15 @@ export class Sound {
     }
   }
 
-  speak(text: string): void {
+  /** happy: 「じぶんで」で書けたときの、はずんだ声 */
+  speak(text: string, mood: 'plain' | 'happy' = 'plain'): void {
     if (!this.settings().voice || !('speechSynthesis' in window)) return;
     if (!this.voice && speechSynthesis.getVoices().length > 0) return; // 日本語の声がない
     const u = new SpeechSynthesisUtterance(voiced(text));
     u.lang = 'ja-JP';
     if (this.voice) u.voice = this.voice;
-    u.rate = 0.9;
-    u.pitch = 1.2;
+    u.rate = mood === 'happy' ? 1.05 : 0.9;
+    u.pitch = mood === 'happy' ? 1.5 : 1.2;
     if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
     this.current = u;
     u.onend = () => {
@@ -58,6 +59,31 @@ export class Sound {
   /** 「じぶんで」で書けたときの、宝石がこぼれるような音 */
   sparkle = () =>
     this.play([[784, 0, 0.12], [988, 0.09, 0.12], [1175, 0.18, 0.12], [1568, 0.27, 0.3], [1319, 0.5, 0.1], [1568, 0.59, 0.1], [1976, 0.68, 0.12], [2349, 0.78, 0.6]], 'triangle', 0.2);
+  /** うまくいかなかったときの、「もう一回！」とはずむ音 */
+  cheerUp = () => this.play([[523, 0, 0.1], [659, 0.1, 0.1], [784, 0.2, 0.2]], 'sine', 0.14);
+  /** 拍手 */
+  applause(seconds = 1.8): void {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running' || !this.settings().sound) return;
+    const rate = ctx.sampleRate;
+    const buffer = ctx.createBuffer(1, Math.floor(rate * seconds), rate);
+    const out = buffer.getChannelData(0);
+    for (let k = 0; k < seconds * 42; k++) {
+      const from = Math.floor(Math.random() * (out.length - rate * 0.03));
+      const loud = (0.3 + Math.random() * 0.7) * (1 - (from / out.length) ** 3);
+      for (let i = 0; i < rate * 0.025; i++) out[from + i]! += (Math.random() * 2 - 1) * loud * Math.exp(-i / (rate * 0.005));
+    }
+    const src = ctx.createBufferSource();
+    const band = ctx.createBiquadFilter();
+    const amp = ctx.createGain();
+    src.buffer = buffer;
+    band.type = 'bandpass';
+    band.frequency.value = 1700;
+    band.Q.value = 0.7;
+    amp.gain.value = 0.35;
+    src.connect(band).connect(amp).connect(ctx.destination);
+    src.start();
+  }
   /** 特別なシールをもらったとき */
   grand = () =>
     this.play([[523, 0, 0.14], [659, 0.13, 0.14], [784, 0.26, 0.14], [1047, 0.39, 0.32], [880, 0.72, 0.14], [1047, 0.86, 0.14], [1319, 1, 0.3], [1568, 1.3, 0.8], [1047, 1.3, 0.8], [2093, 1.6, 0.6]], 'triangle', 0.2);

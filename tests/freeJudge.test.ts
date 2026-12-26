@@ -3,7 +3,7 @@ import { centroid, dist, type Point } from '../src/core/geometry.ts';
 import { judgeFree } from '../src/core/freeJudge.ts';
 import type { Level } from '../src/core/levels.ts';
 import { getKana } from '../src/data/kana.ts';
-import { everyChar, seeded, straight, wobble } from './helpers.ts';
+import { anyWay, everyChar, seeded, straight, wobble } from './helpers.ts';
 
 const models = (c: string) => getKana(c).strokes.map((s) => s.points);
 const each = <T>(f: (strokes: Point[][], i: number, id: string) => T) =>
@@ -16,9 +16,9 @@ describe.each(['gentle', 'easy', 'normal', 'strict'] as const)('%s', (level: Lev
   test('お手本どおりなら全画が合格', () => {
     expect(each((m, i, id) => (judgeFree(m[i]!, m, i, level).ok ? '' : id)).filter(Boolean)).toEqual([]);
   });
-  test('逆向きは全画が不合格(点には向きがない)', () => {
+  test('逆向きは全画が不合格(点と半濁音の丸は向きを問わない)', () => {
     expect(
-      each((m, i, id) => (m[i]!.length > 8 && judgeFree([...m[i]!].reverse(), m, i, level).ok ? id : '')).filter(Boolean),
+      each((m, i, id) => (!anyWay(m[i]!) && judgeFree([...m[i]!].reverse(), m, i, level).ok ? id : '')).filter(Boolean),
     ).toEqual([]);
   });
   test('先の画を書いたら不合格(すぐ近くに並ぶ、よく似た画は見分けない)', () => {
@@ -34,9 +34,9 @@ describe.each(['gentle', 'easy', 'normal', 'strict'] as const)('%s', (level: Lev
 
 test('逆向きと順番ちがいは、理由がわかる', () => {
   const san = models('ミ');
-  expect(judgeFree(san[2]!, san, 0, 'easy')).toEqual({ ok: false, reason: 'order' });
+  expect(judgeFree(san[2]!, san, 0, 'easy')).toMatchObject({ ok: false, reason: 'order' });
   const ichi = models('ニ');
-  expect(judgeFree([...ichi[1]!].reverse(), ichi, 1, 'easy')).toEqual({ ok: false, reason: 'reverse' });
+  expect(judgeFree([...ichi[1]!].reverse(), ichi, 1, 'easy')).toMatchObject({ ok: false, reason: 'reverse' });
 });
 
 test('曲がる画を、まっすぐな線で済ませることはできない', () => {
@@ -61,7 +61,7 @@ test('途中で指を離したら、続きを待つ。つなげれば合格に�
     const i = Number(id[1]) - 1;
     const s = m[i]!;
     const half = s.slice(0, Math.round(s.length * 0.5));
-    expect(judgeFree(half, m, i, 'easy'), id).toEqual({ ok: false, reason: 'partial' });
+    expect(judgeFree(half, m, i, 'easy'), id).toMatchObject({ ok: false, reason: 'partial' });
     expect(judgeFree([...half, ...s.slice(half.length + 3)], m, i, 'easy').ok, id).toBe(true);
   }
 });
@@ -71,6 +71,29 @@ test('i と j の点は、置いた場所だけを見る', () => {
   const [x, y] = centroid(i[1]!);
   expect(judgeFree([[x + 4, y - 3]], i, 1, 'easy').ok).toBe(true);
   expect(judgeFree([[x, y + 50]], i, 1, 'easy').ok).toBe(false);
+});
+
+test('半濁音の丸は、どこから書きはじめても、どちら回りでもよい', () => {
+  for (const c of 'ぱぴぷぺぽパピプペポ') {
+    const m = models(c);
+    const ring = m.at(-1)!.slice(0, -1);
+    for (let k = 0; k < 8; k++)
+      for (const way of [1, -1]) {
+        const from = Math.round((k * ring.length) / 8);
+        const drawn = Array.from({ length: ring.length + 1 }, (_, j) => ring[(((way * j + from) % ring.length) + ring.length) % ring.length]!);
+        expect(judgeFree(drawn, m, m.length - 1, 'easy').ok, `${c} ${k} ${way}`).toBe(true);
+      }
+  }
+});
+
+test('不合格のときは、お手本からの遠さがわかる(近づいたら小さくなる)', () => {
+  const m = models('く');
+  const gap = (size: number) => {
+    const r = judgeFree(m[0]!.map(([x, y], i): Point => [x + size * Math.sin(i / 6), y + size * Math.cos(i / 6)]), m, 0, 'strict');
+    return r.ok ? 0 : r.gap;
+  };
+  expect(gap(20)).toBeGreaterThan(gap(10));
+  expect(gap(10)).toBeGreaterThan(0);
 });
 
 test('ゆれた線と、全体に少しずれた線の合格率', () => {

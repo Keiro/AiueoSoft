@@ -1,4 +1,4 @@
-import { dist, type Point } from '../src/core/geometry.ts';
+import { dist, isSmallCircle, type Point } from '../src/core/geometry.ts';
 import { TraceJudge } from '../src/core/traceJudge.ts';
 import type { Level } from '../src/core/levels.ts';
 import { getKana } from '../src/data/kana.ts';
@@ -43,6 +43,8 @@ export function traces(model: readonly Point[], finger: readonly Point[], level:
 export const everyChar = SCRIPTS.flatMap(allChars);
 const strokesFor = (chars: string[]) =>
   chars.flatMap((char) => getKana(char).strokes.map((s, i) => ({ id: `${char}${i + 1}`, points: s.points })));
+/** 書く向きを問わない画。i の点と、半濁音の丸 */
+export const anyWay = (points: readonly Point[]) => points.length <= 8 || isSmallCircle(points, points.length - 1);
 /** 全コースの画 */
 export const mainStrokes = strokesFor(everyChar);
 export const kanaStrokes = strokesFor([...allChars('hira'), ...allChars('kata')]);

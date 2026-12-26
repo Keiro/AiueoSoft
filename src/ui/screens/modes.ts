@@ -26,7 +26,7 @@ export function startRow(app: App, row: Row): void {
       // 漢字は、書いたあとに読みかたを確かめる
       ...(kanji
         ? { next: { label: 'よみかた クイズ', go: () => (app.sound.tap(), app.show(readingQuiz(kanji))) } }
-        : following && { next: { label: 'つぎへ すすむ', go: () => startRow(app, following) } }),
+        : following && { next: { label: 'つぎに すすむ', go: () => startRow(app, following) } }),
     }),
   );
 }

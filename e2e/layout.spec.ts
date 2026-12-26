@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { press, seed } from './helpers.ts';
+import { LINES } from '../src/ui/party.ts';
+import { press, seed, swipe, write } from './helpers.ts';
 
 // 大きさは自分で変えるので、mac の設定で1回だけ走らせる(playwright.config.ts)
 const SIZES = [
@@ -24,6 +25,21 @@ for (const [name, width, height] of SIZES) {
         expect(b.y >= -1 && b.y + b.height <= height + 1, where).toBe(true);
       }
     };
+    /** 吹き出しがほかの部品にかぶるか、ボタンを画面の外に押し出してしまう言葉 */
+    const clash = (lines: [string, string][]) =>
+      page.evaluate((all) => {
+        const bubble = document.querySelector('.bubble')!;
+        const others = [...document.querySelectorAll('.stage, .step, .tabs button, .back')];
+        return all.filter((pair) => {
+          bubble.replaceChildren(...pair.map((t) => Object.assign(document.createElement('span'), { textContent: t })));
+          const a = bubble.getBoundingClientRect();
+          if ([...document.querySelectorAll('.buttons .big')].some((o) => o.getBoundingClientRect().bottom > innerHeight + 1)) return true;
+          return others.some((o) => {
+            const b = o.getBoundingClientRect();
+            return a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+          });
+        });
+      }, lines);
     await inside('.mode, .sub, .seg, .hold, .gems');
     const chick = await page.locator('.home > .chick').boundingBox();
     for (const el of await page.locator('.mode, .sub').all()) {
@@ -32,7 +48,7 @@ for (const [name, width, height] of SIZES) {
       expect(apart, `ひよこがボタンに重なる ${JSON.stringify([chick, b])}`).toBe(true);
     }
     await press(page, /えらんで/);
-    if (width >= 1024) await inside('.row'); // 大きい画面では、10行が一度に見える
+    if (width >= 1024) await inside('.row'); // 大きい画面では、濁点の行まで15行が一度に見える
     await press(page, /^らぎょう/);
     await press(page, 'なぞる');
     const parts = '.pad, .bubble, .step, .buttons .big, .back, .tabs button';
@@ -40,6 +56,16 @@ for (const [name, width, height] of SIZES) {
     const pad = (await page.locator('.pad').boundingBox())!;
     expect(Math.abs(pad.width - pad.height)).toBeLessThan(2);
     expect(pad.width).toBeGreaterThan(200);
+
+    // 「じぶんで」のお祝いと励ましは言葉が長い。どの言葉でも、吹き出しがほかの部品にかぶらない
+    await press(page, 'じぶんで');
+    await swipe(page, [[20, 20], [30, 60], [60, 90]]);
+    expect(await clash(LINES)).toEqual([]);
+    await press(page, 'もういちど');
+    await write(page, 'free', 'ら', swipe);
+    await expect(page.locator('.party')).toBeVisible();
+    expect(await clash(LINES)).toEqual([]);
+    await inside(parts);
 
     // 漢字は、読みのカードや、絵と読みの面、クイズが加わる
     await press(page, 'もどる');
@@ -49,6 +75,8 @@ for (const [name, width, height] of SIZES) {
     await inside('.panel, .panel button, .bubble, .step, .buttons .big');
     await press(page, 'なぞる');
     await inside(`${parts}, .info`);
+    await press(page, 'じぶんで');
+    expect(await clash(LINES)).toEqual([]);
     await press(page, 'よむ');
     await inside('.panel, .choice, .bubble, .step, .buttons .big');
     await page.goto('');

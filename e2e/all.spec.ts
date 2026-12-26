@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test';
 import { COURSES, type Script } from '../src/data/rows.ts';
 import { press, saved, seed, swipe, write } from './helpers.ts';
 
-const stickers = COURSES.flatMap((c) => c.rows.flatMap((r) => [`${c.id}-${r.id}`, `${c.id}-${r.id}-gem`]));
+// 途中でシールの画面が割り込まないよう、もらい済みにしておく
+const stickers = ['free-10', ...COURSES.flatMap((c) => c.rows.flatMap((r) => [`${c.id}-${r.id}`, `${c.id}-${r.id}-gem`]))];
 // 判定は機器によらないので、コースごとに WebKit か Chromium のどちらかで1回ずつ確かめる
 const ENGINE: Record<Script, string> = { hira: 'webkit', kata: 'chromium', upper: 'webkit', lower: 'chromium', kanji: 'chromium' };
 

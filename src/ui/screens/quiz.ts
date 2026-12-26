@@ -44,7 +44,7 @@ export const readingQuiz =
         chars: items.map((k) => k.char),
         back,
         again: () => app.show(readingQuiz(row)),
-        ...(following && { next: { label: 'つぎへ すすむ', go: () => startRow(app, following) } }),
+        ...(following && { next: { label: 'つぎに すすむ', go: () => startRow(app, following) } }),
       },
       marks,
     );
@@ -53,11 +53,23 @@ export const readingQuiz =
       dots.replaceChildren(...items.map((_, i) => h('i', { class: `${i === at ? 'now' : ''}${marks.has(i) ? ` ok ${marks.get(i)}` : ''}` })));
     }
 
+    /** 練習画面と同じ「つぎに すすむ」。まだ答えていなくても、とばせる */
+    function drawNext(ready: boolean): void {
+      const next = () => {
+        clearTimeout(timer);
+        sound.tap();
+        if (at === items.length - 1) return app.show(finish);
+        at++;
+        ask();
+      };
+      buttons.replaceChildren(h('button', { class: ready ? 'big main next' : 'big main', onclick: next }, 'つぎに すすむ'));
+    }
+
     function ask(): void {
       const target = items[at]!;
       drawDots();
       bird.classList.remove('hop', 'crowned');
-      buttons.replaceChildren();
+      drawNext(false);
       say('どの かんじかな？');
       sound.speak(`${target.say}。どの かんじかな？`);
       stage.replaceChildren(
@@ -81,16 +93,7 @@ export const readingQuiz =
             else sound.success();
             confetti(el, 30, first ? 'jewel' : 'paper');
             timer = window.setTimeout(() => sound.speak(`せいかい。${target.say}`), 900);
-            const last = at === items.length - 1;
-            buttons.replaceChildren(
-              h('button', { class: 'big main next', onclick: () => {
-                clearTimeout(timer);
-                sound.tap();
-                if (last) return app.show(finish);
-                at++;
-                ask();
-              } }, last ? 'できた！' : 'つぎの もんだい'),
-            );
+            drawNext(true);
           },
         }),
       );

@@ -10,14 +10,14 @@ export interface Treasure {
 const INK = '#4b3b5a';
 const GOLD = '#ffc93c';
 
-const star = (x: number, y: number, r: number, fill: string) =>
+export const star = (x: number, y: number, r: number, fill: string) =>
   `<polygon fill="${fill}" points="${Array.from({ length: 10 }, (_, i) => {
     const d = i % 2 ? r * 0.48 : r;
     return `${(x + d * Math.sin((i * Math.PI) / 5)).toFixed(1)},${(y - d * Math.cos((i * Math.PI) / 5)).toFixed(1)}`;
   }).join(' ')}"/>`;
-const flower = (x: number, y: number, r: number, fill: string, core = GOLD) =>
+export const flower = (x: number, y: number, r: number, fill: string, core = GOLD) =>
   `<g fill="${fill}">${Array.from({ length: 5 }, (_, i) => `<circle cx="${(x + r * 0.62 * Math.sin((i * Math.PI) / 2.5)).toFixed(1)}" cy="${(y - r * 0.62 * Math.cos((i * Math.PI) / 2.5)).toFixed(1)}" r="${(r * 0.5).toFixed(1)}"/>`).join('')}</g><circle cx="${x}" cy="${y}" r="${(r * 0.36).toFixed(1)}" fill="${core}"/>`;
-const heart = (x: number, y: number, r: number, fill: string) =>
+export const heart = (x: number, y: number, r: number, fill: string) =>
   `<path transform="translate(${x},${y}) scale(${r / 10})" d="M0,9C-14,-1 -8,-11 0,-4C8,-11 14,-1 0,9z" fill="${fill}"/>`;
 const snow = (x: number, y: number, r: number, color: string) =>
   `<g transform="translate(${x},${y})" stroke="${color}" stroke-width="${r * 0.28}" stroke-linecap="round">${[0, 60, 120].map((a) => `<path transform="rotate(${a})" d="M0,${-r}V${r}"/>`).join('')}</g>`;
@@ -55,19 +55,27 @@ interface Look {
   trim: string;
   gem: string;
   motif: string;
+  /** 後ろに描くもの(羽など) */
+  behind?: string;
+  /** ふつうのドレスのかわり(しっぽなど) */
+  lower?: string;
+  /** かんむりのかわり */
+  crown?: string;
 }
 
-const princess = ({ label, color, skin = '#ffe6d4', hair, style, dress, trim, gem, motif }: Look): Treasure => ({
+const gown = (dress: string, trim: string) =>
+  `<path d="M50,60q-13,0 -15,9q-3,14 -22,27q37,9 74,0q-19,-13 -22,-27q-2,-9 -15,-9z" fill="${dress}"/>
+    <path d="M13,96q6,-8 12.300,0q6.200,-8 12.400,0q6.200,-8 12.300,0q6.200,-8 12.400,0q6.200,-8 12.300,0q6.200,-8 12.300,0" fill="none" stroke="${trim}" stroke-width="4" stroke-linecap="round"/>`;
+
+export const princess = ({ label, color, skin = '#ffe6d4', hair, style, dress, trim, gem, motif, behind = '', lower, crown }: Look): Treasure => ({
   label,
   color,
-  inner: `${HAIR[style](hair)}
-    <path d="M50,60q-13,0 -15,9q-3,14 -22,27q37,9 74,0q-19,-13 -22,-27q-2,-9 -15,-9z" fill="${dress}"/>
-    <path d="M13,96q6,-8 12.300,0q6.200,-8 12.400,0q6.200,-8 12.300,0q6.200,-8 12.400,0q6.200,-8 12.300,0q6.200,-8 12.300,0" fill="none" stroke="${trim}" stroke-width="4" stroke-linecap="round"/>
+  inner: `${behind}${HAIR[style](hair)}${lower ?? gown(dress, trim)}
     <circle cx="34" cy="67" r="7" fill="${trim}"/><circle cx="66" cy="67" r="7" fill="${trim}"/>
     <path d="M44,57h12v6q-6,5 -12,0z" fill="${skin}"/><path d="M41,64q9,8 18,0" fill="none" stroke="${trim}" stroke-width="3" stroke-linecap="round"/><circle cx="50" cy="68.500" r="2.600" fill="${gem}"/>
     <circle cx="50" cy="40" r="20.500" fill="${skin}"/>
     <path d="M29.500,40q-2,-23 20.500,-23t20.500,23q-7,-3 -10,-11q-9,8 -21,7q-6,0 -10,4z" fill="${hair}"/>
-    ${faceOn(42)}${TIARA(gem)}${motif}`,
+    ${faceOn(42)}${crown ?? TIARA(gem)}${motif}`,
 });
 
 const kimono = ({ label, color, hair, dress, trim, gem, motif }: Omit<Look, 'style'>): Treasure => ({
@@ -114,7 +122,7 @@ const ring = (n: number, rx: number, ry: number, turn = 0, cy = 52): [number, nu
     return [50 + rx * Math.cos(a), cy + ry * Math.sin(a)];
   });
 
-const jewel = (label: string, color: string, inner: string): Treasure => ({ label, color, inner });
+export const jewel = (label: string, color: string, inner: string): Treasure => ({ label, color, inner });
 
 const HIRA: Treasure[] = [
   princess({ label: 'さくらの プリンセス', color: '#ffb3cd', hair: '#8a5230', style: 'long', dress: '#ff8fb3', trim: '#ffd3e2', gem: '#f0506e', motif: flower(50, 84, 9, '#fff') }),
@@ -127,6 +135,11 @@ const HIRA: Treasure[] = [
   princess({ label: 'すみれの プリンセス', color: '#d6c4fb', hair: '#6a4b8f', style: 'bob', dress: '#9b7be0', trim: '#eadffc', gem: '#d673c9', motif: flower(50, 84, 9, '#fff', '#ffc93c') }),
   princess({ label: 'ハートの プリンセス', color: '#f9bfe8', hair: '#f08cb0', style: 'twin', dress: '#e765b8', trim: '#ffd9f1', gem: '#f0506e', motif: heart(50, 84, 9, '#fff') }),
   princess({ label: 'にじの プリンセス', color: '#ffd0c4', hair: '#8a5230', style: 'buns', dress: '#ff7f6b', trim: '#ffe680', gem: '#5cbf7a', motif: `<g fill="none" stroke-width="2.600"><path d="M39,90a11,11 0 0 1 22,0" stroke="#fff"/><path d="M42,90a8,8 0 0 1 16,0" stroke="#ffe680"/><path d="M45,90a5,5 0 0 1 10,0" stroke="#8fd0f2"/></g>` }),
+  princess({ label: 'りぼんの プリンセス', color: '#ffc0d8', skin: '#f3cfa8', hair: '#5a3a28', style: 'twin', dress: '#f267a0', trim: '#fff', gem: '#f0506e', motif: `<path d="M50,84l-13,-7v14zM50,84l13,-7v14z" fill="#fff"/><circle cx="50" cy="84" r="3.500" fill="#ffc93c"/><path d="M27,24l-9,-6v12zM27,24l9,-6v12zM73,24l-9,-6v12zM73,24l9,-6v12z" fill="#ff5f95"/>` }),
+  princess({ label: 'ちょうちょの プリンセス', color: '#c9f0d0', hair: '#f0a04b', style: 'braid', dress: '#4fbf9a', trim: '#ffe680', gem: '#9b7be0', motif: `<g fill="#fff"><ellipse cx="44" cy="81" rx="6" ry="5"/><ellipse cx="56" cy="81" rx="6" ry="5"/><ellipse cx="45" cy="89" rx="4.500" ry="4"/><ellipse cx="55" cy="89" rx="4.500" ry="4"/></g><path d="M50,77v14" stroke="#9b7be0" stroke-width="2.600" stroke-linecap="round"/>` }),
+  princess({ label: 'おかしの プリンセス', color: '#ffe0c0', hair: '#c97a4a', style: 'buns', dress: '#ffb0c8', trim: '#a8683c', gem: '#f0506e', motif: `<path d="M41,84h18l-3,9h-12z" fill="#a8683c"/><path d="M40,84q0,-7 6,-7q4,-5 8,0q6,0 6,7z" fill="#fff"/><circle cx="50" cy="75" r="3" fill="#f0506e"/>` }),
+  princess({ label: 'つきよの プリンセス', color: '#b8b4f0', skin: '#a8714c', hair: '#241d38', style: 'long', dress: '#3f3f96', trim: '#c9c4ff', gem: '#ffd84d', motif: moon(50, 85, 8, '#ffe680') }),
+  princess({ label: 'しんじゅの プリンセス', color: '#e8e4f8', hair: '#d9c8ee', style: 'wavy', dress: '#b9a8e8', trim: '#fff', gem: '#fff', motif: `<g fill="#fff" stroke="#d9c4e8" stroke-width="1.200"><circle cx="42" cy="82" r="4"/><circle cx="50" cy="86" r="5"/><circle cx="58" cy="82" r="4"/></g>` }),
 ];
 
 const KATA: Treasure[] = [
@@ -140,6 +153,11 @@ const KATA: Treasure[] = [
   jewel('アメジスト', '#dccbfb', cut([[50, 8], [72, 24], [84, 50], [72, 78], [50, 94], [28, 78], [16, 50], [28, 24]], '#8f5fe0', '#cdb0fb', '#6636b0')),
   jewel('ピンクの ハート', '#fbc6ea', `<path d="M50,90C4,56 14,14 38,16q9,1 12,11q3,-10 12,-11C86,14 96,56 50,90z" fill="#f267b8" stroke="#c93a90" stroke-width="4" stroke-linejoin="round"/><path d="M50,74C24,54 28,30 39,31q8,1 11,12q3,-11 11,-12C72,30 76,54 50,74z" fill="#ffa9da"/><path d="M50,43v31M39,31l-8,-10M61,31l8,-10M29,48l-13,-2M71,48l13,-2M50,74v14" stroke="#fff" stroke-opacity=".6" stroke-width="1.600"/><path d="M27,40q1,-12 9,-14" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`),
   jewel('しんじゅ', '#ffd9d0', `<path d="M6,60q0,-40 44,-42q44,2 44,42q-20,-8 -44,-8t-44,8z" fill="#ffb9a8"/><path d="M50,18v34M30,22l8,31M70,22l-8,31M15,36l12,20M85,36l-12,20" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/><circle cx="50" cy="60" r="19" fill="#fff" stroke="#ead6ea" stroke-width="3"/><path d="M38,58q2,-9 10,-10" stroke="#f7e4f7" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M6,62q20,30 44,30t44,-30q-12,18 -44,18t-44,-18z" fill="#ff9f8c"/>`),
+  jewel('ガーネット', '#f2a8a8', cut(ring(12, 39, 39, 0), '#b3202c', '#f08a8a', '#7a0f1c')),
+  jewel('ムーンストーン', '#d0dcf8', `<path d="M62,8a43,43 0 1 0 28,62a37,37 0 0 1 -28,-62z" fill="#c4d4fb" stroke="#8fa6e0" stroke-width="4" stroke-linejoin="round"/><path d="M52,20a32,32 0 0 0 -6,58" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none"/>${star(78, 30, 11, '#ffe680')}`),
+  jewel('スターサファイア', '#b3c4fb', `<circle cx="50" cy="52" r="39" fill="#2b4fc4" stroke="#17328a" stroke-width="4"/><circle cx="42" cy="42" r="26" fill="#5f86f0" opacity=".6"/><path d="M50,20Q52,50 82,52Q52,54 50,84Q48,54 18,52Q48,50 50,20zM28,30Q50,50 72,74Q48,54 28,30zM72,30Q52,54 28,74Q48,50 72,30z" fill="#fff"/>`),
+  jewel('オパール', '#ffe0ee', `<ellipse cx="50" cy="52" rx="42" ry="33" fill="#ffe9f3" stroke="${GOLD}" stroke-width="5"/><path d="M14,46q18,-24 42,-22q-6,20 -40,30z" fill="#a8ecd8" opacity=".8"/><path d="M58,24q28,6 30,30q-24,2 -30,-30z" fill="#b9c6ff" opacity=".85"/><path d="M20,62q20,-10 34,20q-24,2 -34,-20z" fill="#ffc48a" opacity=".8"/><path d="M58,82q0,-22 28,-24q-4,20 -28,24z" fill="#ff9fc8" opacity=".85"/><path d="M26,42q6,-10 18,-12" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"/>`),
+  jewel('にじいろ ジュエル', '#ffe8c0', `<path d="M26,14h48l20,28l-44,50l-44,-50z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><path d="M26,14l-20,28h22z" fill="#ff6f91"/><path d="M26,14h24l-22,28z" fill="#ff9a3c"/><path d="M50,14l-22,28h44z" fill="#ffe14d"/><path d="M50,14h24l-2,28z" fill="#7fd67a"/><path d="M74,14l20,28h-22z" fill="#4fb0e8"/><path d="M6,42h22l22,50z" fill="#f08cc8"/><path d="M28,42h44l-22,50z" fill="#fff3b8"/><path d="M72,42h22l-44,50z" fill="#9b7be0"/><path d="M6,42h88M28,42l22,50l22,-50" stroke="#fff" stroke-width="2" fill="none"/>`),
 ];
 
 const UPPER: Treasure[] = [

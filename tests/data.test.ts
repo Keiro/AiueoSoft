@@ -26,9 +26,13 @@ a1 b1 c1 d1 e1 f2 g1 h1 i2 j2 k2 l1 m1 n1 o1 p1 q1 r1 s1 t2 u1 v1 w1 x2 y2 z1`
   .split(/\s+/)
   .map((t) => [t[0]!, Number(t.slice(1))] as const);
 
-test('ひらがな46文字とカタカナ46文字が、五十音の順にそろっている', () => {
-  expect([...allChars('hira'), ...allChars('kata')]).toEqual(COUNTS.map(([c]) => c));
-  expect(rowsOf('hira').map((r) => r.chars[0]).join('')).toBe('あかさたなはまやらわ');
+const DAKU = 'がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽ';
+
+test('ひらがなとカタカナは、五十音の46文字のあとに、濁音と半濁音の25文字が続く', () => {
+  const kana = COUNTS.map(([c]) => c);
+  expect(allChars('hira')).toEqual([...kana.slice(0, 46), ...DAKU]);
+  expect(allChars('kata')).toEqual([...kana.slice(46), ...[...DAKU].map((c) => String.fromCodePoint(c.codePointAt(0)! + 0x60))]);
+  expect(rowsOf('hira').map((r) => r.chars[0]).join('')).toBe('あかさたなはまやらわがざだばぱ');
 });
 
 test('漢字44文字と、アルファベットの大文字・小文字がそろっている', () => {
@@ -81,7 +85,10 @@ test('読みと行', () => {
   expect(readingOf('ッ')).toBe('ちいさい ツ');
   expect(rowOf('ん')?.row.id).toBe('wa');
   expect(rowOf('ン')?.script).toBe('kata');
-  expect(rowOf('が')).toBeNull();
+  expect(rowOf('が')?.row.id).toBe('ga');
+  expect(rowOf('ポ')).toMatchObject({ script: 'kata', row: { id: 'pa' } });
+  expect(readingOf('ぎ')).toBe('ギ');
+  expect(rowOf('ゃ')).toBeNull();
   expect(readingOf('山')).toBe('やま');
   expect(readingOf('日')).toBe('ヒ'); // 1文字の読みは、助詞などと読まれないようカタカナで渡す
   expect(voiced('ひ。おひさま。にちようび')).toBe('ヒ。おひさま。にちようび');

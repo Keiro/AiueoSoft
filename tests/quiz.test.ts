@@ -26,9 +26,14 @@ test('クイズは3択で、正解が1つだけ。同じ読みや同じ絵は一
 
 test('どの行にも、いつものシールと特別なシールが1枚ずつある', () => {
   expect(typeof stickerArt).toBe('function');
-  expect(STICKERS).toHaveLength(76);
-  expect(new Set(STICKERS.map((s) => s.id)).size).toBe(76);
-  expect(new Set(STICKERS.map((s) => s.label)).size).toBe(76);
+  expect(STICKERS).toHaveLength(106);
+  expect(new Set(STICKERS.map((s) => s.id)).size).toBe(106);
+  expect(new Set(STICKERS.map((s) => s.label)).size).toBe(106);
   for (const script of SCRIPTS)
-    for (const treasure of [false, true]) expect(STICKERS.filter((s) => s.script === script && s.treasure === treasure)).toHaveLength(rowsOf(script).length);
+    for (const kind of ['friend', 'treasure']) expect(STICKERS.filter((s) => s.script === script && s.kind === kind)).toHaveLength(rowsOf(script).length);
+});
+
+test('「じぶんで」10回ごとのごほうびシールが、100回まで10枚ある', () => {
+  const list = STICKERS.filter((s) => s.kind === 'milestone');
+  expect(list.map((s) => s.id)).toEqual([10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((n) => `free-${n}`));
 });

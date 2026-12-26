@@ -13,9 +13,9 @@ test('範囲をひととおり出すまで同じ文字は出ず、つなぎ目�
   const store = new Store(memory());
   const rng = seeded(11);
   const seq: string[] = [];
-  while (seq.length < 46 * 4) seq.push(...store.drawRandom(rng));
+  while (seq.length < 71 * 4) seq.push(...store.drawRandom(rng));
   for (let k = 0; k < 4; k++) {
-    expect(new Set(seq.slice(k * 46, k * 46 + 46)).size).toBe(46);
+    expect(new Set(seq.slice(k * 71, k * 71 + 71)).size).toBe(71);
   }
   seq.forEach((c, i) => i > 0 && expect(c).not.toBe(seq[i - 1]));
 });
@@ -39,7 +39,8 @@ test('行をすべて書くと、シールを1回だけもらえる', () => {
   expect([...'わを'].flatMap((c) => store.recordClear(c))).toEqual([]);
   expect(store.recordClear('ん')).toEqual(['hira-wa']);
   expect(store.recordClear('ん')).toEqual([]);
-  expect(store.recordClear('が')).toEqual([]);
+  expect(store.recordClear('ゃ')).toEqual([]);
+  expect([...'がぎぐげご'].flatMap((c) => store.recordClear(c))).toEqual(['hira-ga']);
   expect(store.data.gems).toBe(0); // なぞるだけでは、宝石は増えない
 });
 
@@ -53,6 +54,28 @@ test('「じぶんで」で書くと宝石が増え、行がそろうと特別�
   expect(store.data.gems).toBe(3);
   const solo = new Store(memory());
   expect([...'やゆよ'].flatMap((c) => solo.recordClear(c, 'free'))).toEqual(['hira-ya', 'hira-ya-gem']);
+});
+
+test('「じぶんで」が合計10回になるたびに、ごほうびシールを1枚もらえる', () => {
+  const store = new Store(memory());
+  store.data.stickers = ['hira-a', 'hira-a-gem'];
+  expect(store.untilMilestone).toBe(10);
+  for (let i = 0; i < 9; i++) expect(store.recordClear('あ', 'free')).toEqual([]); // 同じ文字でも数える
+  store.recordClear('い', 'trace'); // なぞりは数えない
+  expect(store.untilMilestone).toBe(1);
+  expect(store.recordClear('ア', 'free')).toEqual(['free-10']); // コースがちがっても合わせて数える
+  expect(store.untilMilestone).toBe(10);
+  const earned = Array.from({ length: 95 }, () => store.recordClear('あ', 'free')).flat();
+  expect(earned).toEqual([20, 30, 40, 50, 60, 70, 80, 90, 100].map((n) => `free-${n}`));
+  expect(store.untilMilestone).toBeNull();
+});
+
+test('前の版でもう10回をこえていた人は、次に書けたときに、たまっていた分をもらえる', () => {
+  const kana = { あ: { plays: 23, cleared: true, frees: 23, reads: 0, misses: [], lastPlayed: 'x' } };
+  const store = new Store(memory({ [KEY]: JSON.stringify({ version: 1, kana, stickers: ['hira-a'] }) }));
+  expect(store.untilMilestone).toBe(1);
+  expect(store.recordClear('あ', 'free')).toEqual(['free-10', 'free-20']);
+  expect(store.untilMilestone).toBe(6); // 24回書いたので、次は30回
 });
 
 test('漢字を1回で読めると、記録と宝石が増える', () => {
@@ -106,7 +129,7 @@ test('壊れた記録や、保存が使えない環境でも起動できる', ()
   const partly = parseSave(JSON.stringify({ version: 1, settings: { level: 'x', count: 7 }, kana: { あ: 3, い: { plays: 'a', misses: [1, null, -2] } }, randomRows: { hira: ['zz'] } }));
   expect(partly.settings).toEqual(initialData().settings);
   expect(partly.kana).toEqual({ い: { plays: 0, cleared: false, frees: 0, reads: 0, misses: [1, 0, 0], lastPlayed: '' } });
-  expect(partly.randomRows.hira).toHaveLength(10);
+  expect(partly.randomRows.hira).toHaveLength(15);
   const broken = { getItem: () => { throw new Error('x'); }, setItem: () => { throw new Error('x'); } };
   const store = new Store(broken);
   expect(store.recordClear('あ')).toEqual([]);

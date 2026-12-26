@@ -15,7 +15,7 @@ export interface PadEvents {
   onWait(i: number): void;
   onStroke(i: number): void;
   /** 書こうとしてつまずいた */
-  onMiss(i: number, why: Trouble): void;
+  onMiss(i: number, why: Exclude<Trouble, 'more'>, attempt: { count: number; better: boolean; near: boolean }): void;
   /** 違う場所に触れた、途中で指を離した、など(つまずきには数えない) */
   onNudge(why: Trouble): void;
   onComplete(): void;
@@ -24,6 +24,7 @@ export interface PadEvents {
 const WIDTH = 10;
 const DEMO_SPEED = 62; // 1秒に進む長さ
 const JOIN = 22; // 途中で離した線の、続きとみなす近さ
+const NEAR = 14; // これより近ければ「おしい」
 const HELP_AFTER = 3; // この回数つまずくごとに、その画のお手本を動かす
 
 const toPath = (points: readonly Point[]): string => {
@@ -66,6 +67,8 @@ export class WritingPad {
   private level: Level = 'easy';
   private index = 0;
   private misses = 0;
+  /** 前の回の、お手本からの遠さ(「じぶんで」) */
+  private gap = Infinity;
   private finished = false;
 
   private judge: TraceJudge | null = null;
@@ -77,7 +80,7 @@ export class WritingPad {
 
   private pointer: number | null = null;
   private mode: 'write' | 'astray' | 'ignore' = 'ignore';
-  private astray: { why: Trouble; from: Point; moved: number } | null = null;
+  private astray: { why: Exclude<Trouble, 'more'>; from: Point; moved: number } | null = null;
   private rect: DOMRect | null = null;
   private penUntil = 0;
 
@@ -165,6 +168,8 @@ export class WritingPad {
 
   private begin(): void {
     this.misses = 0;
+    this.gap = Infinity;
+    if (this.step === 'free') this.guide.replaceChildren();
     this.partial = null;
     this.el.dataset.stroke = String(this.index);
     this.active.replaceChildren();
@@ -349,7 +354,9 @@ export class WritingPad {
     const drift: Point = n
       ? [this.offsets.reduce((a, o) => a + o[0], 0) / n, this.offsets.reduce((a, o) => a + o[1], 0) / n]
       : [0, 0];
-    const result = judgeFree(this.drawn, this.kana!.strokes.map((st) => st.points), this.index, this.level, drift);
+    // うすい線を出して手伝っているあいだは、いちばんやさしく見る
+    const level = this.misses >= HELP_AFTER ? 'gentle' : this.level;
+    const result = judgeFree(this.drawn, this.kana!.strokes.map((st) => st.points), this.index, level, drift);
     if (result.ok) {
       this.offsets.push(result.offset);
       this.accept(this.ink!);
@@ -362,7 +369,7 @@ export class WritingPad {
       const wrong = this.ink!;
       wrong.classList.add('fade');
       setTimeout(() => wrong.remove(), 600);
-      this.miss(result.reason);
+      this.miss(result.reason, result.gap);
     }
   }
 
@@ -384,12 +391,17 @@ export class WritingPad {
     this.events.onComplete();
   }
 
-  private miss(why: Trouble): void {
+  private miss(why: Exclude<Trouble, 'more'>, gap = Infinity): void {
     this.misses++;
     if (this.step === 'trace') this.drawInk();
     if (this.step === 'trace' || why !== 'shape' || this.misses >= 2) this.mark(true);
-    this.events.onMiss(this.index, why);
-    if (this.misses % HELP_AFTER === 0) void this.help();
+    // はっきり近づいたときだけ「じょうずになった」と伝える
+    this.events.onMiss(this.index, why, { count: this.misses, better: this.gap < Infinity && gap < this.gap * 0.85, near: gap < NEAR });
+    this.gap = gap;
+    if (this.misses % HELP_AFTER !== 0) return;
+    // 「じぶんで」では、その画だけうすい線を出しておき、必ず書けるように手伝う
+    if (this.step === 'free') this.guide.replaceChildren(s('path', { d: this.stroke.d, 'stroke-width': this.width() }));
+    void this.help();
   }
 
   private async help(): Promise<void> {
@@ -403,7 +415,7 @@ export class WritingPad {
     }
   }
 
-  private diagnose(p: Point): Trouble {
+  private diagnose(p: Point): Exclude<Trouble, 'more'> {
     if (this.judge!.progress > 0) return 'start';
     const here = dist(p, this.stroke.points[0]!);
     for (const later of this.kana!.strokes.slice(this.index + 1)) {

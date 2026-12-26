@@ -20,7 +20,7 @@ export interface Course {
   rows: Row[];
 }
 
-const COLORS = ['#ff6f91', '#ff9a3c', '#e0a800', '#5cbf7a', '#2fb3a3', '#3ba3dc', '#6c8bea', '#9b7be0', '#d673c9', '#f0705a'];
+const COLORS = ['#ff6f91', '#ff9a3c', '#e0a800', '#5cbf7a', '#2fb3a3', '#3ba3dc', '#6c8bea', '#9b7be0', '#d673c9', '#f0705a', '#e0559a', '#4f9f6f', '#4a7fd0', '#c98a2b', '#a05fc0'];
 
 const isHira = (c: string) => c >= 'ぁ' && c <= 'ゖ';
 const isKata = (c: string) => c >= 'ァ' && c <= 'ー';
@@ -33,6 +33,8 @@ export const toKatakana = (text: string) =>
 const GOJUON: [string, string][] = [
   ['a', 'あいうえお'], ['ka', 'かきくけこ'], ['sa', 'さしすせそ'], ['ta', 'たちつてと'], ['na', 'なにぬねの'],
   ['ha', 'はひふへほ'], ['ma', 'まみむめも'], ['ya', 'やゆよ'], ['ra', 'らりるれろ'], ['wa', 'わをん'],
+  // 濁音と半濁音
+  ['ga', 'がぎぐげご'], ['za', 'ざじずぜぞ'], ['da', 'だぢづでど'], ['ba', 'ばびぶべぼ'], ['pa', 'ぱぴぷぺぽ'],
 ];
 const LETTERS: [string, string][] = [['ae', 'ABCDE'], ['fj', 'FGHIJ'], ['ko', 'KLMNO'], ['pt', 'PQRST'], ['uz', 'UVWXYZ']];
 const LETTER_COLORS = [0, 1, 3, 5, 7].map((i) => COLORS[i]!);

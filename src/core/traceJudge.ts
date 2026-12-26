@@ -27,11 +27,12 @@ export class TraceJudge {
     this.points = points;
     this.rule = TRACE[level];
     this.end = points.length - 1;
-    this.need = this.end - Math.min(0.4 * this.end, Math.max(10, 0.1 * this.end));
+    // 濁点のような短い点は、半分ほど動けばよい
+    this.need = this.end - Math.min((this.end < 16 ? 0.55 : 0.4) * this.end, Math.max(10, 0.1 * this.end));
     // はしどうしが近い短い画(「た」の3画目など)は、終わりのほうから書きはじめられないように円を小さくする
     const chord = dist(points[0]!, points[this.end]!);
     const apart = this.end < SHORT && !isSmallCircle(points, this.end) ? 0.6 * chord : Infinity;
-    this.startRadius = this.isDot ? this.rule.start * 0.8 : Math.min(this.rule.start, Math.max(8, Math.min(0.5 * this.end, apart)));
+    this.startRadius = this.isDot ? this.rule.start * 0.8 : Math.min(this.rule.start, Math.max(10, Math.min(0.5 * this.end, apart)));
   }
 
   /** i の点のような、ごく短い画。触れるだけで書けたことにする */

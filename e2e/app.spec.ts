@@ -15,10 +15,11 @@ test('わ行を選んで全部なぞると、星とシールがもらえて、�
   for (const [i, c] of ['わ', 'を', 'ん'].entries()) {
     await press(page, 'なぞる');
     await write(page, 'trace', c);
-    if (i < 2) await press(page, 'つぎの もじ');
+    if (i < 2) await page.locator('.tabs button').nth(i + 1).click();
   }
   await press(page, 'やったー！');
-  await press(page, 'できた！');
+  await press(page, 'つぎに すすむ'); // じぶんで
+  await press(page, 'つぎに すすむ'); // さいごの文字なので、できたね画面へ
   await expect(page.getByRole('heading', { name: 'できたね！' })).toBeVisible();
   await expect(page.locator('.star.on')).toHaveCount(3);
 
@@ -40,10 +41,12 @@ test('急いで次を押しても、もらったシールは必ず見せる', as
   await press(page, 'なぞる');
   await page.clock.pauseAt(Date.now() + 60_000); // 時間を止め、シールが自動で出る前に押す
   await write(page, 'trace', 'よ');
-  await press(page, 'できた！');
+  await press(page, 'つぎに すすむ');
   await expect(page.getByRole('dialog')).toContainText('シールを もらったよ');
   await press(page, 'やったー！');
-  await press(page, 'できた！');
+  await press(page, 'つぎに すすむ'); // じぶんで
+  await expect(page.locator('.pad')).toHaveAttribute('data-step', 'free');
+  await press(page, 'つぎに すすむ');
   await expect(page.getByRole('heading', { name: 'できたね！' })).toBeVisible();
 });
 
@@ -60,7 +63,7 @@ test('ランダムは、選んだ行のカタカナだけが5問出る', async (
   const seen: string[] = [];
   for (let i = 0; i < 5; i++) {
     seen.push(await write(page, 'trace'));
-    await press(page, i < 4 ? 'つぎの もじ' : 'できた！');
+    await press(page, 'つぎに すすむ'); // ランダムは、おうちの人が決めた「なぞる」だけで次へ
   }
   expect(new Set(seen).size).toBe(5);
   for (const c of seen) expect('ヤユヨワヲン').toContain(c);
@@ -74,10 +77,13 @@ test('じぶんで書く。逆向きと順番ちがいは理由を伝える', as
   await press(page, 'じぶんで');
   const [first, second] = strokesOf('か');
   await drag(page, second!);
-  await expect(page.locator('.bubble')).toHaveText('さきに こっちだよ');
+  await expect(page.locator('.bubble')).toContainText('さきに こっちだよ');
+  await expect(page.locator('.chick.cheer')).toBeVisible(); // ひよこが応援する
   await drag(page, [...first!].reverse());
-  await expect(page.locator('.bubble')).toHaveText('はんたいむき だよ');
+  await expect(page.locator('.bubble')).toContainText('むきを かえて みよう');
   await write(page, 'free', 'か');
+  await expect(page.locator('.shout')).toHaveText('できたー！');
+  await expect(page.locator('.bubble')).toContainText(/あきらめなくて|がんば/);
   expect((await saved(page)).kana['か']).toMatchObject({ plays: 1, cleared: true, misses: [2] });
 });
 
@@ -133,10 +139,13 @@ test('おうちのひとの画面は長押しで開き、名前を入れると�
   expect(await saved(page)).toMatchObject({ name: 'ガく ょ', settings: { level: 'strict' } });
   await press(page, 'もどる');
   await press(page, /なまえを/);
-  for (const [i, c] of ['ガ', 'く', 'ょ'].entries()) {
-    await press(page, 'なぞる');
+  for (const c of ['ガ', 'く', 'ょ']) {
+    await expect(page.locator('.pad')).toHaveAttribute('data-char', c);
+    await press(page, 'つぎに すすむ'); // みる → なぞる
     await write(page, 'trace', c);
-    await press(page, i < 2 ? 'つぎの もじ' : 'できた！');
+    await press(page, 'つぎに すすむ'); // → じぶんで
+    await write(page, 'free', c);
+    await press(page, 'つぎに すすむ'); // → 次の文字
   }
   await expect(page.getByRole('heading', { name: 'できたね！' })).toBeVisible();
 });
@@ -192,9 +201,12 @@ test('じぶんで書くと、宝石と、なぞったときとは別の特別�
   for (const [i, c] of ['や', 'ゆ', 'よ'].entries()) {
     await press(page, 'じぶんで');
     await write(page, 'free', c, swipe);
-    await expect(page.locator('.gem-pop')).toBeVisible();
-    await expect(page.locator('.chick.crowned')).toBeVisible();
-    if (i < 2) await press(page, 'つぎの もじ');
+    await expect(page.locator('.party .shout')).toBeVisible();
+    await expect(page.locator('.party .friends .chick')).toHaveCount(4);
+    await expect(page.locator('.party .stamps .on')).toHaveCount(i + 1);
+    await expect(page.locator('.bubble')).toContainText(`あと ${9 - i}かいで シール！`);
+    await expect(page.locator('aside .chick.crowned')).toBeVisible();
+    if (i < 2) await press(page, 'つぎに すすむ');
   }
   // いつものシールと特別なシールを、1枚ずつ見せる
   const dialog = page.getByRole('dialog');
@@ -204,7 +216,7 @@ test('じぶんで書くと、宝石と、なぞったときとは別の特別�
   await expect(dialog).toContainText('すみれの プリンセス');
   await press(page, 'やったー！');
   await expect(dialog).toHaveCount(0);
-  await press(page, 'できた！');
+  await press(page, 'つぎに すすむ');
   await expect(page.locator('.written .gem')).toHaveCount(3);
   await press(page, 'おわる');
   await expect(page.locator('.gems')).toHaveText('3');
@@ -222,7 +234,7 @@ test('じぶんでの途中で指を離しても、続きから書ける', async
   const points = strokesOf('の')[0]!;
   const half = Math.round(points.length / 2);
   await drag(page, points.slice(0, half));
-  await expect(page.locator('.bubble')).toHaveText('つづきを かいてね');
+  await expect(page.locator('.bubble')).toContainText('つづきを かいてね');
   await drag(page, points.slice(half));
   await expect(page.locator('.pad')).toHaveAttribute('data-finished', '1');
   expect((await saved(page)).kana['の']).toMatchObject({ frees: 1, misses: [] });
@@ -253,19 +265,21 @@ test('漢字は、絵と読みを見て、書いて、読みを選ぶ', async ({
   const panel = page.locator('.panel');
   await expect(panel).toContainText('のぼり');
   await expect(panel.locator('rt').first()).toHaveText('やま');
-  await press(page, 'かきかたを みる');
+  await press(page, 'つぎに すすむ');
   await expect(page.locator('.pad')).toHaveClass(/demoing/);
   await press(page, 'なぞる');
   await expect(page.locator('.info')).toBeVisible();
   await write(page, 'trace', '山');
-  await press(page, 'よんでみる');
+  await press(page, 'つぎに すすむ'); // じぶんで
+  await expect(page.locator('.pad')).toHaveAttribute('data-step', 'free');
+  await press(page, 'つぎに すすむ'); // よむ
   await expect(page.locator('.info')).toBeHidden(); // 答えが見えないようにする
   await page.locator('.choice:not([aria-label="やま"])').first().click();
   await expect(page.locator('.bubble')).toContainText('もういちど えらんでね');
   await press(page, 'やま');
   await expect(page.locator('.bubble')).toContainText('せいかい！');
   expect((await saved(page)).kana['山'].reads).toBe(0); // まちがえたあとの正解は、数えない
-  await press(page, 'つぎの もじ');
+  await press(page, 'つぎに すすむ');
   await press(page, 'よむ');
   await press(page, 'かわ');
   const data = await saved(page);
@@ -285,7 +299,7 @@ test('よみかた クイズは、読みを聞いて漢字を選ぶ', async ({ p
     const right = page.locator(answers.map((c) => `.choice[aria-label="${c}"]`).join(','));
     await expect(right).toHaveCount(1);
     await right.click();
-    await press(page, i < 6 ? 'つぎの もんだい' : 'できた！');
+    await press(page, 'つぎに すすむ');
   }
   await expect(page.locator('.written .gem')).toHaveCount(7);
   expect((await saved(page)).gems).toBe(7);
@@ -299,8 +313,93 @@ test('前の版の記録とシールは、そのまま残る', async ({ page }) 
   await expect(page.locator('.star.on')).toHaveCount(1);
   await press(page, 'もどる');
   await press(page, /シールちょう/);
-  await expect(page.locator('.count')).toHaveText('2 / 76');
+  await expect(page.locator('.count')).toHaveText('2 / 106');
   await expect(page.locator('.slot.got')).toHaveCount(1);
   await press(page, 'カタカナ');
   await expect(page.locator('.slot.got')).toHaveCount(1);
+});
+
+test('大きなボタンは、どの段階でも同じ2つ。「つぎに すすむ」で、みる→なぞる→じぶんで→次の文字と進む', async ({ page }) => {
+  await page.goto('');
+  await press(page, /えらんで/);
+  await press(page, /^やぎょう/);
+  const pressed = page.locator('.step[aria-pressed="true"]');
+  const same = async () => expect(await page.locator('.buttons button').allTextContents()).toEqual(['つぎに すすむ', 'もういちど']);
+  for (const [i, c] of ['や', 'ゆ', 'よ'].entries()) {
+    await expect(page.locator('.pad')).toHaveAttribute('data-char', c);
+    for (const name of ['みる', 'なぞる', 'じぶんで']) {
+      await expect(pressed).toHaveText(name);
+      await same();
+      if (i === 0 && name !== 'みる') {
+        await expect(page.locator('.buttons .next')).toHaveCount(0);
+        await write(page, name === 'なぞる' ? 'trace' : 'free', c, swipe);
+        await expect(page.locator('.buttons .next')).toHaveText('つぎに すすむ'); // 書けたら光る
+        await same();
+        await press(page, 'もういちど');
+        await expect(pressed).toHaveText(name);
+        await expect(page.locator('.pad')).toHaveAttribute('data-stroke', '0');
+        await same();
+      }
+      await press(page, 'つぎに すすむ');
+    }
+  }
+  await expect(page.getByRole('heading', { name: 'できたね！' })).toBeVisible();
+});
+
+test('じぶんでで3回つまずくと、うすい線とお手本で手伝い、最後まで書けるようにする', async ({ page }) => {
+  await page.goto('');
+  await press(page, /えらんで/);
+  await press(page, /^まぎょう/);
+  await press(page, 'じぶんで');
+  const [first, ...rest] = strokesOf('ま');
+  const wrong = [...first!].reverse();
+  await swipe(page, wrong);
+  await expect(page.locator('.bubble')).not.toContainText('さっきより'); // 1回目では、比べる前の回がない
+  await expect(page.locator('.pad .guide path')).toHaveCount(0);
+  await swipe(page, wrong);
+  await swipe(page, wrong);
+  await expect(page.locator('.bubble')).toContainText('ひよこも てつだうよ！');
+  await expect(page.locator('.pad .guide path')).toHaveCount(1);
+  await expect(page.locator('.demo-ink')).toHaveCount(1);
+  await swipe(page, first!);
+  await expect(page.locator('.pad')).toHaveAttribute('data-stroke', '1');
+  await expect(page.locator('.pad .guide path')).toHaveCount(0); // 次の画では、線を消す
+  for (const s of rest) await swipe(page, s);
+  await expect(page.locator('.shout')).toHaveText('できたー！');
+  expect((await saved(page)).kana['ま']).toMatchObject({ frees: 1, cleared: true });
+});
+
+test('じぶんでが10回になると、ごほうびシールをもらえて、シールちょうに残る', async ({ page }) => {
+  await seed(page, { kana: { あ: { plays: 9, cleared: true, frees: 9, reads: 0, misses: [], lastPlayed: '' } }, script: 'kata' });
+  await page.goto('');
+  await press(page, /えらんで/);
+  await press(page, /^パぎょう/);
+  await press(page, 'じぶんで');
+  await write(page, 'free', 'パ', swipe);
+  await expect(page.locator('.party .stamps .on')).toHaveCount(10);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('じぶんで 10かい できた！ ごほうびシールだよ！');
+  await expect(dialog).toContainText('はなの ようせい');
+  await press(page, 'やったー！');
+  await press(page, 'もどる');
+  await press(page, 'もどる');
+  await press(page, /シールちょう/);
+  await expect(page.locator('.milestones .slot.got')).toHaveCount(1);
+  await expect(page.locator('.until')).toContainText('いままで 10かい');
+  await expect(page.locator('.until')).toContainText('あと 10かい！');
+});
+
+test('濁点や丸のある文字を、行を選んで書ける', async ({ page }) => {
+  await page.goto('');
+  await press(page, /えらんで/);
+  await press(page, /^ぱぎょう/);
+  await press(page, 'じぶんで');
+  const strokes = strokesOf('ぱ');
+  for (const s of strokes.slice(0, -1)) await swipe(page, s);
+  // 丸は、下から反対まわりに書いてもよい
+  const ring = strokes.at(-1)!.slice(0, -1);
+  const half = Math.floor(ring.length / 2);
+  const other = [...ring.slice(half), ...ring.slice(0, half + 1)].reverse();
+  await swipe(page, other);
+  await expect(page.locator('.pad')).toHaveAttribute('data-finished', '1');
 });

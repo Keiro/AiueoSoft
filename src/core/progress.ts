@@ -124,6 +124,11 @@ export const stickerId = (script: Script, rowId: string) => `${script}-${rowId}`
 /** 行を「じぶんで」でそろえたときの、プリンセスと宝石のシール */
 export const treasureId = (script: Script, rowId: string) => `${script}-${rowId}-gem`;
 
+/** 「じぶんで」が合計この回数になるたびに、ごほうびシールを1枚もらえる */
+export const MILESTONE_STEP = 10;
+export const MILESTONES: readonly number[] = Array.from({ length: 10 }, (_, i) => (i + 1) * MILESTONE_STEP);
+export const milestoneId = (times: number) => `free-${times}`;
+
 const WEAK_RATE = 0.5;
 const WEAK_MAX = 10;
 
@@ -161,6 +166,17 @@ export class Store {
     this.save();
   }
 
+  /** 「じぶんで」で書けた回数の合計 */
+  get freeTotal(): number {
+    return Object.values(this.data.kana).reduce((n, r) => n + r.frees, 0);
+  }
+
+  /** 次のごほうびシールまで、あと何回か。全部もらったら null */
+  get untilMilestone(): number | null {
+    const next = MILESTONES.find((m) => !this.data.stickers.includes(milestoneId(m)));
+    return next === undefined ? null : Math.max(1, next - this.freeTotal);
+  }
+
   isMastered(char: string): boolean {
     return (this.data.kana[char]?.frees ?? 0) > 0;
   }
@@ -179,17 +195,18 @@ export class Store {
       this.data.gems++;
     }
     const earned: string[] = [];
+    const give = (id: string, complete: boolean) => {
+      if (!complete || this.data.stickers.includes(id)) return;
+      this.data.stickers.push(id);
+      earned.push(id);
+    };
     const place = rowOf(char);
     if (place) {
       const { script, row } = place;
-      const give = (id: string, complete: boolean) => {
-        if (!complete || this.data.stickers.includes(id)) return;
-        this.data.stickers.push(id);
-        earned.push(id);
-      };
       give(stickerId(script, row.id), row.chars.every((c) => this.isCleared(c)));
       give(treasureId(script, row.id), row.chars.every((c) => this.isMastered(c)));
     }
+    if (step === 'free') for (const m of MILESTONES) give(milestoneId(m), this.freeTotal >= m);
     this.save();
     return earned;
   }

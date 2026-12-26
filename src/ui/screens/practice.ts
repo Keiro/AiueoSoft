@@ -8,6 +8,7 @@ import { chick } from '../chick.ts';
 import { h } from '../dom.ts';
 import { glyph } from '../glyph.ts';
 import { infoCard, introPanel, quizPanel } from '../reading.ts';
+import { encourage, partyPanel, picker, praiseFor, stampCount, untilLine } from '../party.ts';
 import { STICKERS, stickerArt } from '../stickers.ts';
 import { WritingPad, type Step, type Trouble } from '../writingPad.ts';
 import { badge, confetti, gem, type Mark } from './common.ts';
@@ -28,11 +29,13 @@ const TROUBLE: Record<Trouble, string> = {
   more: 'つづきを かいてね',
 };
 const PRAISE = ['よく できました', 'すごい！', 'じょうず！', 'やったね！', 'きれいに かけたね'];
-/** 「じぶんで」で書けたときの、もう一段上のほめ言葉 */
-const GRAND = ['じぶんで かけたね！', 'てんさい！', 'キラキラの じ だね！', 'おてほんみたい！', 'さいこう！'];
+/** 「じぶんで」の途中、1画書けるたびのひとこと */
+const GOING = ['いいね！', 'その ちょうし！', 'じょうず！', 'ばっちり！'];
 
 type Stage = 'watch' | Step | 'read';
 const STAGES: Record<Stage, string> = { watch: 'みる', trace: 'なぞる', free: 'じぶんで', read: 'よむ' };
+const ORDER: readonly Stage[] = ['watch', 'trace', 'free', 'read'];
+const START_WORDS: Partial<Record<Stage, string>> = { trace: 'ゆびで なぞってね', free: 'じぶんで かいてみよう！' };
 const ALL_KANJI = KANJI_ROWS.flatMap((r) => r.items);
 
 export const practice =
@@ -46,6 +49,12 @@ export const practice =
     let alive = true;
     /** もらったが、まだ見せていないシール */
     let pending: string[] = [];
+    /** 漢字の絵と読みを見せていて、まだ書きかたを見せていない */
+    let introducing = false;
+    /** 今の「じぶんで」でつまずいた回数と、つづけて「じぶんで」で書けた回数 */
+    let misses = 0;
+    let streak = 0;
+    const pick = picker();
 
     const later = (ms: number, f: () => void) => {
       const id = window.setTimeout(() => {
@@ -62,18 +71,31 @@ export const practice =
     const pad = new WritingPad({
       onWait: (i) => {
         if (step === 'watch' || step === 'read') return;
-        say(`${i + 1}かくめ だよ`, step === 'trace' ? directionHint(strokes()[i]!.points) : 'じぶんで かいてみよう');
+        if (step === 'trace') return say(`${i + 1}かくめ だよ`, directionHint(strokes()[i]!.points));
+        if (i === 0) return say('1かくめ だよ', 'じぶんで かいてみよう');
+        say(pick(GOING), i === strokes().length - 1 ? 'さいごの 1かく だよ！' : `${i + 1}かくめ だよ`);
       },
       onStroke: () => sound.stroke(),
-      onMiss: (i, why) => {
+      onMiss: (i, why, attempt) => {
         store.recordMiss(char(), i);
-        say(TROUBLE[why]);
-        sound.hint();
-        speak(TROUBLE[why]);
+        if (step !== 'free') {
+          say(TROUBLE[why]);
+          sound.hint();
+          speak(TROUBLE[why]);
+          return;
+        }
+        misses++;
+        const lines = encourage({ why, ...attempt }, pick);
+        say(...lines);
+        sound.cheerUp();
+        speak(lines.join('、'));
+        bird.classList.add('cheer');
+        later(2600, () => bird.classList.remove('cheer'));
       },
       onNudge: (why) => {
-        say(TROUBLE[why]);
-        if (why === 'more') speak(TROUBLE[why]);
+        if (why !== 'more') return say(TROUBLE[why]);
+        say(pick(GOING), TROUBLE.more);
+        speak(TROUBLE.more);
       },
       onComplete: complete,
     });
@@ -112,16 +134,17 @@ export const practice =
     }
 
     function drawSteps(): void {
-      const names = (['watch', 'trace', 'free', 'read'] as const).filter((id) => id !== 'read' || kanjiInfo(char()));
+      const names = ORDER.filter((id) => id !== 'read' || kanjiInfo(char()));
       steps.style.setProperty('--n', String(names.length));
       steps.replaceChildren(
         ...names.map((id) =>
-          h('button', { class: 'step', 'aria-pressed': String(id === step), onclick: () => (sound.tap(), begin(id)) }, STAGES[id]),
+          h('button', { class: 'step', 'aria-pressed': String(id === step), onclick: () => (sound.tap(), begin(id)) }, STAGES[id], id === 'free' && gem()),
         ),
       );
     }
 
     function open(i: number): void {
+      if (written.get(at) !== 'gem') streak = 0;
       at = i;
       const info = infoOf(char());
       el.classList.remove(...SCRIPTS);
@@ -145,7 +168,10 @@ export const practice =
       showAward();
       step = next;
       drawSteps();
-      bird.classList.remove('hop', 'crowned');
+      misses = 0;
+      introducing = false;
+      bird.classList.remove('hop', 'crowned', 'cheer');
+      el.classList.remove('fever');
       cover(null);
       pad.load(char(), next === 'free' ? 'free' : 'trace', store.data.settings.level);
       if (next === 'read') return askReading();
@@ -154,30 +180,48 @@ export const practice =
       if (next === 'watch') void showDemo();
     }
 
-    function drawButtons(): void {
+    /** ボタンはいつも「つぎに すすむ」と「もういちど」の2つだけ。ready: 進むころあいなら光らせる */
+    function drawButtons(ready = false): void {
       buttons.replaceChildren(
-        h('button', { class: 'big sub-main', onclick: () => (sound.tap(), void showDemo()) }, 'おてほんを みる'),
-        h('button', { class: 'big soft', onclick: () => (sound.tap(), begin(step === 'watch' ? 'trace' : step)) }, 'もういちど'),
+        h('button', { class: ready ? 'big main next' : 'big main', onclick: forward }, 'つぎに すすむ'),
+        h('button', { class: 'big soft', onclick: again }, 'もういちど'),
       );
+    }
+
+    /** みる → なぞる → じぶんで →(漢字は よむ →)次の文字、の順に進む */
+    function forward(): void {
+      sound.tap();
+      if (showAward()) return;
+      if (introducing) {
+        introducing = false;
+        cover(null);
+        drawButtons();
+        void showDemo();
+        return;
+      }
+      // ランダムでは、おうちの人が決めた段階(と、漢字の よむ)だけを通る
+      const route = ORDER.filter((id) => (id === 'read' ? kanjiInfo(char()) : plan.start === 'watch' || id === plan.start));
+      const next = route.find((id) => ORDER.indexOf(id) > ORDER.indexOf(step));
+      if (next) {
+        begin(next);
+        const words = START_WORDS[next];
+        if (words) speak(words);
+      } else if (isLast()) app.show(result(plan, written));
+      else open(at + 1);
+    }
+
+    function again(): void {
+      sound.tap();
+      begin(step);
+      if (introducing) speak(infoOf(char())!.say);
     }
 
     /** 漢字は、絵と読みとことばを見てから、書きかたに進む */
     function introduce(): void {
-      const info = infoOf(char())!;
-      cover(introPanel(char(), info, speak));
+      introducing = true;
+      cover(introPanel(char(), infoOf(char())!, speak));
       say('なんて よむかな？', 'おすと よんでくれるよ');
-      buttons.replaceChildren(
-        h('button', {
-          class: 'big main next',
-          onclick: () => {
-            sound.tap();
-            cover(null);
-            drawButtons();
-            void showDemo();
-          },
-        }, 'かきかたを みる'),
-        h('button', { class: 'big soft', onclick: () => speak(info.say) }, 'もういちど きく'),
-      );
+      drawButtons(true);
     }
 
     async function showDemo(): Promise<void> {
@@ -186,42 +230,54 @@ export const practice =
       if (!alive || !finished) return;
       if (step === 'watch') {
         begin('trace');
-        speak('ゆびで なぞってね');
+        speak(START_WORDS.trace!);
       } else say('さあ かいてみよう');
     }
 
     function complete(): void {
       const free = step === 'free';
-      const mine: Step = free ? 'free' : 'trace';
       if (free || !written.has(at)) written.set(at, free ? 'gem' : 'star');
-      pending = [...pending, ...store.recordClear(char(), mine)];
+      const first = free && !store.isMastered(char());
+      const earned = store.recordClear(char(), free ? 'free' : 'trace');
+      pending = [...pending, ...earned];
       drawProgress();
-      const words = free ? GRAND : PRAISE;
-      const praise = words[Math.floor(Math.random() * words.length)]!;
       if (free) {
-        say(praise, 'ほうせきを もらったよ');
-        reward();
+        streak++;
+        celebrate(praiseFor({ first, misses, streak }, pick), earned);
       } else {
+        const praise = pick(PRAISE);
         say(praise);
         sound.success();
         confetti(el);
+        later(500, () => speak(`${readingOf(char())}。${praise}`));
       }
       bird.classList.add('hop');
-      later(free ? 1000 : 500, () => speak(`${readingOf(char())}。${praise}`));
-
-      buttons.replaceChildren(
-        // 漢字は、書いたあとに読みを確かめる
-        kanjiInfo(char())
-          ? h('button', { class: 'big main next', onclick: () => (sound.tap(), begin('read')) }, 'よんでみる')
-          : forwardButton(),
-        free
-          ? h('button', { class: 'big soft', onclick: () => (sound.tap(), begin('free')) }, 'もういちど')
-          : h('button', { class: 'big soft to-free', onclick: () => (sound.tap(), begin('free')) }, gem(), 'じぶんで かく'),
-      );
-      if (pending.length) later(free ? 2200 : 1300, showAward);
+      drawButtons(true);
+      if (pending.length) later(free ? 3000 : 1300, showAward);
     }
 
-    /** 宝石が飛び出し、ひよこが王冠をかぶる */
+    /** 「じぶんで」で書けたときの、大きなお祝い */
+    function celebrate({ shout, line }: { shout: string; line: string }, earned: string[]): void {
+      const left = store.untilMilestone;
+      const full = earned.some((id) => STICKERS.find((x) => x.id === id)?.kind === 'milestone');
+      say(line, untilLine(left, full));
+      const party = partyPanel(shout, full ? 10 : stampCount(store));
+      stage.append(party);
+      el.classList.add('fever');
+      bird.classList.add('crowned');
+      sound.sparkle();
+      sound.applause();
+      confetti(el, 70, 'jewel');
+      later(700, () => confetti(el, 40, 'jewel'));
+      later(900, () => sound.speak(`${readingOf(char())}！ ${shout} ${line}`, 'happy'));
+      // お祝いのあとは、書いた字とお手本をゆっくり見比べられるようにする
+      later(3600, () => {
+        party.classList.add('calm');
+        el.classList.remove('fever');
+      });
+    }
+
+    /** 漢字を1回で読めたとき */
     function reward(): void {
       bird.classList.add('crowned');
       sound.sparkle();
@@ -231,27 +287,13 @@ export const practice =
       later(1900, () => pop.remove());
     }
 
-    /** soft: まだ答えていないときの、目立たないボタン */
-    function forwardButton(look: 'main next' | 'soft' = 'main next'): HTMLElement {
-      const last = isLast();
-      return h('button', {
-        class: `big ${look}`,
-        onclick: () => {
-          sound.tap();
-          if (showAward()) return;
-          if (last) app.show(result(plan, written));
-          else open(at + 1);
-        },
-      }, last ? 'できた！' : 'つぎの もじ');
-    }
-
     /** よむ: 漢字を見て、読みを3つから選ぶ */
     function askReading(): void {
       const target = kanjiInfo(char())!;
       const near = KANJI_ROWS.find((r) => r.id === rowOf(char())!.row.id)!.items;
       say('これは なんて よむ？');
       speak('これは なんて よむ？');
-      buttons.replaceChildren(forwardButton('soft'));
+      drawButtons();
       cover(
         quizPanel({
           kind: 'read',
@@ -274,10 +316,7 @@ export const practice =
               confetti(el);
             }
             later(900, () => speak(`せいかい。${infoOf(char())!.say}`));
-            buttons.replaceChildren(
-              forwardButton(),
-              h('button', { class: 'big soft to-free', onclick: () => (sound.tap(), begin('free')) }, gem(), 'じぶんで かく'),
-            );
+            drawButtons(true);
           },
         }),
       );
@@ -292,8 +331,13 @@ export const practice =
     }
 
     function award(id: string): void {
-      const { label, treasure } = STICKERS.find((x) => x.id === id)!;
-      const title = treasure ? 'とくべつな シールを もらったよ！' : 'シールを もらったよ！';
+      const { label, kind } = STICKERS.find((x) => x.id === id)!;
+      const grand = kind !== 'friend';
+      const title = {
+        friend: 'シールを もらったよ！',
+        treasure: 'とくべつな シールを もらったよ！',
+        milestone: `じぶんで ${id.replace('free-', '')}かい できた！ ごほうびシールだよ！`,
+      }[kind];
       const close = () => {
         sound.tap();
         box.remove();
@@ -301,14 +345,15 @@ export const practice =
       };
       const box = h(
         'div',
-        { class: treasure ? 'award grand' : 'award', role: 'dialog', 'aria-label': title },
+        { class: grand ? `award grand ${kind}` : 'award', role: 'dialog', 'aria-label': title },
         h('div', { class: 'card' }, h('h2', {}, title), h('div', { class: 'show' }, stickerArt(id)), h('p', {}, label), h('button', { class: 'big main', onclick: close }, 'やったー！')),
       );
       el.append(box);
-      confetti(box, treasure ? 80 : 50, treasure ? 'jewel' : 'paper');
-      if (treasure) sound.grand();
+      confetti(box, grand ? 80 : 50, grand ? 'jewel' : 'paper');
+      if (grand) sound.grand();
       else sound.fanfare();
-      speak(`${title}${label}`);
+      if (kind === 'milestone') sound.applause(2.6);
+      sound.speak(`${title}${label}`, grand ? 'happy' : 'plain');
     }
 
     open(0);
