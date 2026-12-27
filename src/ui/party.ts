@@ -1,6 +1,5 @@
-import type { Store } from '../core/progress.ts';
-import { MILESTONE_STEP } from '../core/progress.ts';
-import { BETTER, FIRST, HELPING, HINT, LOCKED, MADE_IT, NEAR, NEVER_GIVE_UP, PERFECT, PROUD, SHOUT, STREAKS, streakLine, TRY, untilLine } from '../data/talk.ts';
+import { rowOf } from '../data/rows.ts';
+import { BETTER, CURIOUS, FIRST, HELPING, HINT, LOCKED, MADE_IT, NEAR, NEVER_GIVE_UP, PERFECT, PROUD, SHOUT, STREAKS, streakLine, TRY, WHICH_WORD } from '../data/talk.ts';
 import { chick } from './chick.ts';
 import { art, h } from './dom.ts';
 import { GEM } from './treasures.ts';
@@ -30,6 +29,10 @@ export function praiseFor({ first, misses, streak }: Feat, pick: (words: readonl
   return { shout: misses > 0 ? MADE_IT : pick([...SHOUT, ...PERFECT]), line };
 }
 
+/** ほめ言葉の下に出す、文字への興味を広げるひとこと */
+export const curiousAbout = (char: string, pick: (words: readonly string[]) => string): string =>
+  pick(rowOf(char) && !'をヲ'.includes(char) ? [...CURIOUS, WHICH_WORD] : CURIOUS);
+
 export interface Miss {
   why: 'start' | 'reverse' | 'order' | 'lost' | 'shape';
   /** 同じ画で、何回目のつまずきか */
@@ -48,21 +51,11 @@ export function encourage({ why, count, better, near }: Miss, pick: (words: read
 
 /** 吹き出しに出る言葉のすべて(画面のはみ出しを確かめるテストで使う) */
 export const LINES: [string, string][] = [
-  ...[...PROUD, ...FIRST, ...NEVER_GIVE_UP].flatMap((a): [string, string][] => [untilLine(10, false), untilLine(null, false), untilLine(1, true)].map((b) => [a, b])),
+  ...[...PROUD, ...FIRST, ...NEVER_GIVE_UP].flatMap((a): [string, string][] => [...CURIOUS, WHICH_WORD].map((b) => [a, b])),
   ...[...BETTER, ...NEAR, ...TRY].flatMap((a): [string, string][] => Object.values(HINT).map((b) => [a, b])),
   LOCKED,
   encourage({ why: 'shape', count: 3, better: false, near: false }, (w) => w[0]!),
 ];
-
-/** 10個たまると、ごほうびシールになるスタンプ */
-export const stamps = (filled: number): HTMLElement =>
-  h('div', { class: 'stamps', 'aria-hidden': 'true' }, ...Array.from({ length: MILESTONE_STEP }, (_, i) => h('i', { class: i < filled ? (i === filled - 1 ? 'on new' : 'on') : '' })));
-
-/** 次のごほうびシールまでに、たまっているスタンプの数。全部もらったあとは null */
-export const stampCount = (store: Store): number | null => {
-  const left = store.untilMilestone;
-  return left === null ? null : MILESTONE_STEP - left;
-};
 
 const HANAMARU = (() => {
   // うずまきから、花びらを一周かく
@@ -79,8 +72,8 @@ const HANAMARU = (() => {
   return d;
 })();
 
-/** 書く場所の上に重ねる、花丸・ほめ言葉・宝石・スタンプ */
-export const partyPanel = (shout: string, filled: number | null): HTMLElement =>
+/** 書く場所の上に重ねる、花丸・ほめ言葉・宝石 */
+export const partyPanel = (shout: string): HTMLElement =>
   h(
     'div',
     { class: 'party', 'aria-hidden': 'true' },
@@ -89,5 +82,4 @@ export const partyPanel = (shout: string, filled: number | null): HTMLElement =>
     art('0 0 100 112', GEM, 'gem pop'),
     // 色ちがいのひよこたちが、飛びはねて応援する
     h('div', { class: 'friends' }, ...['pink', 'mint', 'sky', 'violet'].map((c) => chick(`hop ${c}`))),
-    filled === null ? null : stamps(filled),
   );

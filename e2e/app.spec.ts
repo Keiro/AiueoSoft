@@ -42,7 +42,7 @@ test('急いで次を押しても、もらったシールは必ず見せる', as
   await page.clock.pauseAt(Date.now() + 60_000); // 時間を止め、シールが自動で出る前に押す
   await write(page, 'trace', 'よ');
   await press(page, 'つぎに すすむ');
-  await expect(page.getByRole('dialog')).toContainText('シールを もらったよ');
+  await expect(page.getByRole('dialog')).toContainText('ぜんぶ なぞれたね！');
   await press(page, 'やったー！');
   await press(page, 'つぎに すすむ'); // じぶんで
   await expect(page.locator('.pad')).toHaveAttribute('data-step', 'free');
@@ -171,7 +171,7 @@ test('一度開けば、通信なしでも起動し、声も出る', async ({ pa
   await expect(page.getByRole('button', { name: /えらんで/ })).toBeVisible();
   expect(await page.evaluate(() => document.fonts.load('20px Rounded', 'あ').then((f) => f.length))).toBe(1);
   await press(page, 'シールちょう');
-  await says(heard, 'シールちょう', 'あと 10かいで シール！');
+  await says(heard, 'シールちょう');
 });
 
 test('指で書いている間に手のひらが触れても、線は乱れない', async ({ page, browserName, isMobile }) => {
@@ -215,12 +215,12 @@ test('じぶんで書くと、宝石と、なぞったときとは別の特別�
     await write(page, 'free', c, swipe);
     await expect(page.locator('.party .shout')).toBeVisible();
     await expect(page.locator('.party .friends .chick')).toHaveCount(4);
-    await expect(page.locator('.party .stamps .on')).toHaveCount(i + 1);
-    await expect(page.locator('.bubble')).toContainText(`あと ${9 - i}かいで シール！`);
+    await expect(page.locator('.bubble span')).toHaveCount(2);
+    await expect(page.locator('.bubble')).not.toContainText(/シール|あと/);
     await expect(page.locator('aside .chick.crowned')).toBeVisible();
     if (i < 2) await press(page, 'つぎに すすむ');
   }
-  await expect(dialog).toContainText('とくべつな シールを もらったよ');
+  await expect(dialog).toContainText('ぜんぶ じぶんで かけたね！');
   await expect(dialog).toContainText('すみれの プリンセス');
   await press(page, 'やったー！');
   await expect(dialog).toHaveCount(0);
@@ -380,24 +380,33 @@ test('じぶんでで3回つまずくと、うすい線とお手本で手伝い�
   expect((await saved(page)).kana['ま']).toMatchObject({ frees: 1, cleared: true });
 });
 
-test('じぶんでが10回になると、ごほうびシールをもらえて、シールちょうに残る', async ({ page }) => {
-  await seed(page, { kana: { あ: { plays: 9, cleared: true, frees: 9, reads: 0, misses: [], lastPlayed: '' }, ...traced('パ') }, script: 'kata' });
+/** 「じぶんで」で書けている記録 */
+const mastered = (chars: string, frees = 1) => Object.fromEntries([...chars].map((c) => [c, { plays: frees, cleared: true, frees, reads: 0, misses: [], lastPlayed: '' }]));
+
+test('じぶんで書ける文字が10になると、ごほうびシールをもらえて、シールちょうに残る。同じ文字では増えない', async ({ page }) => {
+  await seed(page, { kana: { ...mastered('あいうえおかきくけ', 5), ...traced('パ') }, script: 'kata' });
   await page.goto('');
+  await press(page, 'シールちょう');
+  await expect(page.locator('.known')).toHaveText('じぶんで かけた もじ 9もじ');
+  await expect(page.locator('.milestones .slot.got')).toHaveCount(0);
+  await press(page, 'もどる');
   await press(page, /えらんで/);
   await press(page, /^パぎょう/);
   await press(page, 'じぶんで');
   await write(page, 'free', 'パ', swipe);
-  await expect(page.locator('.party .stamps .on')).toHaveCount(10);
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('じぶんで 10かい できた！ ごほうびシールだよ！');
+  await expect(dialog).toContainText('じぶんで 10もじ かけるように なったね！');
   await expect(dialog).toContainText('はなの ようせい');
   await press(page, 'やったー！');
+  // もう一度書いても、数は増えない
+  await press(page, 'もういちど');
+  await write(page, 'free', 'パ', swipe);
   await press(page, 'もどる');
   await press(page, 'もどる');
   await press(page, /シールちょう/);
   await expect(page.locator('.milestones .slot.got')).toHaveCount(1);
-  await expect(page.locator('.until')).toContainText('いままで 10かい');
-  await expect(page.locator('.until')).toContainText('あと 10かい！');
+  await expect(page.locator('.known')).toHaveText('じぶんで かけた もじ 10もじ');
+  await expect(page.locator('.book')).not.toContainText(/あと|かい！/);
 });
 
 test('濁点や丸のある文字を、行を選んで書ける', async ({ page }) => {
@@ -477,7 +486,7 @@ const says = (heard: () => Promise<string[]>, ...lines: string[]) => {
 
 test('ひよこが、画面の案内・文字の読み・書きかたのコツ・ほめ言葉・シールの名前を話す', async ({ page }) => {
   const heard = await listen(page);
-  await seed(page, { kana: { あ: { plays: 9, cleared: true, frees: 9, reads: 0, misses: [], lastPlayed: '' } } });
+  await seed(page, { kana: mastered('あいうえおかきくけ') });
   await page.goto('');
   await press(page, 'カタカナ');
   await says(heard, 'カタカナ');
@@ -502,10 +511,10 @@ test('ひよこが、画面の案内・文字の読み・書きかたのコツ�
   await says(heard, '1かくめ だよ', 'じぶんで かいてみよう');
   await write(page, 'free', 'や', swipe);
   const shout = (await page.locator('.shout').textContent())!.replaceAll('\u00a0', ' ');
-  await expect(page.getByRole('dialog')).toContainText('ごほうびシール');
+  await expect(page.getByRole('dialog')).toContainText('はなの ようせい');
   await page.waitForTimeout(700);
   // シールがあるときは、ほめ言葉を短く切りあげてから見せる
-  expect((await heard()).slice(-4)).toEqual(['ヤ', shout, 'じぶんで 10かい できた！ ごほうびシールだよ！', 'はなの ようせい']);
+  expect((await heard()).slice(-4)).toEqual(['ヤ', shout, 'じぶんで 10もじ かけるように なったね！', 'はなの ようせい']);
 });
 
 test('読みあげをオフにすると、どの画面でも話さない', async ({ page }) => {
@@ -567,7 +576,7 @@ test('行を選ぶと行の名前を、シールちょうを開くと次のシ�
   await press(page, 'もどる');
   await says(heard, 'ゆびで かこう！');
   await press(page, 'シールちょう');
-  await says(heard, 'シールちょう', 'あと 10かいで シール！');
+  await says(heard, 'シールちょう');
   await press(page, 'うさぎ');
   await says(heard, 'うさぎ');
 });

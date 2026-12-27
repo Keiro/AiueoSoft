@@ -6,7 +6,7 @@ const wings = (a: string, b: string, spot: string) =>
   `<g fill="${a}" stroke="#fff" stroke-width="2"><ellipse cx="17" cy="52" rx="23" ry="17" transform="rotate(35 17 52)"/><ellipse cx="83" cy="52" rx="23" ry="17" transform="rotate(-35 83 52)"/></g><g fill="${b}" stroke="#fff" stroke-width="2"><ellipse cx="20" cy="80" rx="16" ry="12" transform="rotate(-25 20 80)"/><ellipse cx="80" cy="80" rx="16" ry="12" transform="rotate(25 80 80)"/></g><g fill="${spot}"><circle cx="13" cy="49" r="5"/><circle cx="87" cy="49" r="5"/></g>`;
 const feathers = `<g fill="#fff" stroke="#d6e4f5" stroke-width="2"><path d="M34,66C14,40 2,42 -2,52c4,2 4,4 1,8c5,1 6,3 4,8c5,0 7,2 6,7c10,4 20,0 25,-9z"/><path d="M66,66C86,40 98,42 102,52c-4,2 -4,4 -1,8c-5,1 -6,3 -4,8c-5,0 -7,2 -6,7c-10,4 -20,0 -25,-9z"/></g>`;
 
-/** 「じぶんで」が合計10回になるたびにもらえる絵(10かい、20かい … 100かい) */
+/** 「じぶんで」書ける文字が10増えるたびにもらえる絵(10もじ、20もじ … 100もじ) */
 export const MILESTONE_ART: Treasure[] = [
   princess({ label: 'はなの ようせい', color: '#c4f0c0', hair: '#f08cb0', style: 'wavy', dress: '#8fdc7c', trim: '#fff', gem: '#ff6f91', behind: wings('#ffd0ea', '#d6f5b8', '#fff'), crown: [34, 42, 50, 58, 66].map((x, i) => flower(x, [21, 17, 15, 17, 21][i]!, 6.5, i % 2 ? '#fff' : '#ff9fc4')).join(''), motif: flower(50, 84, 9, '#fff', '#ff6f91') }),
   princess({

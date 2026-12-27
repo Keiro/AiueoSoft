@@ -10,7 +10,6 @@ export const TALK = {
   whichOne: 'どれに する？',
   whereFrom: 'どこから だす？',
   book: 'シールちょう',
-  bookFull: 'ぜんぶ あつめたね！',
   finished: 'できたね！',
   watch: 'よく みててね',
   yourTurn: 'さあ かいてみよう',
@@ -22,7 +21,7 @@ export const TALK = {
   whichKanji: 'どの かんじかな？',
   right: 'せいかい！',
   again: 'もういちど えらんでね',
-  gotGem: 'ほうせきを もらったよ',
+  readWell: 'よく よめたね！',
   wellDone: 'よく できました',
   /** 「なぞる」で書けて、「じぶんで」が選べるようになったとき */
   opened: 'じぶんでも できるよ！',
@@ -78,14 +77,16 @@ export const thatIs = (say: string): string => `それは「${say}」`;
 export const STREAKS: readonly number[] = [3, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50];
 export const streakLine = (n: number): string => `${n}かい れんぞく！`;
 
-/** ほめ言葉の下に出す、次のごほうびシールまでの回数。full: ちょうど、もらえた */
-export const untilLine = (left: number | null, full: boolean): string =>
-  full ? 'スタンプ いっぱい！' : left === null ? TALK.gotGem : `あと ${left}かいで シール！`;
+/** 「じぶんで」で書けたとき、ほめ言葉の下に出す。シールではなく、文字そのものに目が向く言葉にする */
+export const CURIOUS = ['じを かくの たのしいね！', 'この じを さがして みよう！', 'おてほんと くらべて みよう！', 'だれかに よんで もらおう！'];
+/** ことばに使う文字のときだけ加える(「を」や小さい字では、答えが見つけにくい) */
+export const WHICH_WORD = 'この じの つく ことばは？';
 
+/** シールを見せるときの言葉。もらえたことより、できるようになったことを伝える */
 export const AWARD = {
-  friend: 'シールを もらったよ！',
-  treasure: 'とくべつな シールを もらったよ！',
-  milestone: (times: number): string => `じぶんで ${times}かい できた！ ごほうびシールだよ！`,
+  friend: 'ぜんぶ なぞれたね！',
+  treasure: 'ぜんぶ じぶんで かけたね！',
+  milestone: (chars: number): string => `じぶんで ${chars}もじ かけるように なったね！`,
 };
 
 const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
@@ -98,7 +99,7 @@ export const allTalk = (): string[] => [
     ...BETTER, ...NEAR, ...TRY, ...Object.values(HINT), ...HELPING,
     ...upTo(8).map(strokeLine), // いちばん画の多い文字が8画
     ...STREAKS.map(streakLine),
-    untilLine(1, true), ...upTo(10).map((n) => untilLine(n, false)),
+    ...CURIOUS, WHICH_WORD,
     AWARD.friend, AWARD.treasure, ...upTo(10).map((n) => AWARD.milestone(n * 10)),
     ...KANJI_ROWS.flatMap((r) => r.items.flatMap((k) => [notThis(k.say), thatIs(k.say)])),
   ]),

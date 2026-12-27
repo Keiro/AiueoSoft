@@ -334,15 +334,10 @@ header h2 { flex: 1 1 auto; }
 .friends .chick:nth-child(2), .friends .chick:nth-child(3) { width: 13cqw; align-self: end; }
 .friends .chick:nth-child(even) .chick-body { animation-delay: 0.27s; }
 @keyframes friends-in { from { transform: translateY(160%); } }
-.party .stamps { left: 50%; bottom: 2.5%; translate: -50% 0; }
 /* お祝いのあとは、花丸だけを小さく残して、書いた字を見せる */
 .calm > :not(.hanamaru) { opacity: 0; }
 .calm .friends .chick-body, .calm .shout span { animation-play-state: paused; }
 .calm .hanamaru { transform: translate(37%, 35%) scale(0.3); stroke-width: 5; }
-.stamps { display: flex; gap: 5px; padding: 6px 12px; border-radius: 22px; background: #fff; box-shadow: 0 2px 8px rgb(75 59 90 / 0.25); }
-.stamps i { width: clamp(15px, 3.4vmin, 24px); aspect-ratio: 1; border-radius: 50%; border: 2px dashed #e9b8d0; }
-.stamps .on { border: 0; background: #ee5a90; clip-path: polygon(50% 0, 64% 32%, 98% 36%, 73% 59%, 80% 93%, 50% 76%, 20% 93%, 27% 59%, 2% 36%, 36% 32%); scale: 1.25; }
-.party .stamps .new { animation: pop 0.6s 1s cubic-bezier(0.3, 2.2, 0.5, 1) both; }
 /* 画面いっぱいの光の輪(点滅はさせず、ゆっくり回す) */
 .fever::before { content: ''; position: fixed; left: 50%; top: 50%; width: 170vmax; height: 170vmax; margin: -85vmax 0 0 -85vmax; background: repeating-conic-gradient(#ffe58a 0 10deg, #ffd0e4 10deg 20deg, #d9efff 20deg 30deg); animation: appear 0.4s, spin 22s linear infinite; }
 .fever > :is(header, .stage, aside) { position: relative; z-index: 1; }
@@ -472,8 +467,8 @@ header h2 { flex: 1 1 auto; }
 .book .milestones { background: linear-gradient(120deg, #ffe3ef, #fff6cf 40%, #ddf6e4 70%, #e2e6ff); }
 .book .milestones h3 { color: #c22f6e; }
 .book .milestones .slot b { border-color: #e8a5c4; color: #d97fa8; }
-.until { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-bottom: 12px; font-size: clamp(16px, 2.4vmin, 20px); }
-.until b { color: #c22f6e; }
+.known { margin-bottom: 12px; font-size: clamp(16px, 2.4vmin, 20px); }
+.known b { color: #c22f6e; }
 .book > .toggle { margin: 0 auto 18px; }
 .count { font-size: 24px; background: #fff; border-radius: 22px; padding: 8px 20px; }
 .sheet { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }

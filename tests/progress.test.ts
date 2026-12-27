@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { draw } from '../src/core/picker.ts';
 import { KEY, Store, initialData, parseSave } from '../src/core/progress.ts';
-import { allChars } from '../src/data/rows.ts';
+import { SCRIPTS, allChars } from '../src/data/rows.ts';
 import { seeded } from './helpers.ts';
 
 const memory = (init: Record<string, string> = {}) => {
@@ -56,26 +56,28 @@ test('「じぶんで」で書くと宝石が増え、行がそろうと特別�
   expect([...'やゆよ'].flatMap((c) => solo.recordClear(c, 'free'))).toEqual(['hira-ya', 'hira-ya-gem']);
 });
 
-test('「じぶんで」が合計10回になるたびに、ごほうびシールを1枚もらえる', () => {
+test('「じぶんで」書ける文字が10増えるたびに、ごほうびシールを1枚もらえる。同じ文字のくり返しは数えない', () => {
   const store = new Store(memory());
-  store.data.stickers = ['hira-a', 'hira-a-gem'];
-  expect(store.untilMilestone).toBe(10);
-  for (let i = 0; i < 9; i++) expect(store.recordClear('あ', 'free')).toEqual([]); // 同じ文字でも数える
-  store.recordClear('い', 'trace'); // なぞりは数えない
-  expect(store.untilMilestone).toBe(1);
-  expect(store.recordClear('ア', 'free')).toEqual(['free-10']); // コースがちがっても合わせて数える
-  expect(store.untilMilestone).toBe(10);
-  const earned = Array.from({ length: 95 }, () => store.recordClear('あ', 'free')).flat();
-  expect(earned).toEqual([20, 30, 40, 50, 60, 70, 80, 90, 100].map((n) => `free-${n}`));
-  expect(store.untilMilestone).toBeNull();
+  const all = SCRIPTS.flatMap(allChars);
+  const milestones = (char: string, step: 'trace' | 'free') => store.recordClear(char, step).filter((id) => id.startsWith('free-'));
+  for (const c of all.slice(0, 9)) expect(milestones(c, 'free')).toEqual([]);
+  for (let i = 0; i < 30; i++) expect(milestones(all[0]!, 'free')).toEqual([]); // もう書けた文字
+  expect(milestones(all[9]!, 'trace')).toEqual([]); // なぞりは数えない
+  expect(store.masteredCount).toBe(9);
+  expect(milestones(all[9]!, 'free')).toEqual(['free-10']);
+  expect(milestones(all[9]!, 'free')).toEqual([]);
+  // ひらがなの次はカタカナ。コースがちがっても合わせて数える
+  expect(all.slice(10, 120).flatMap((c) => milestones(c, 'free'))).toEqual([20, 30, 40, 50, 60, 70, 80, 90, 100].map((n) => `free-${n}`));
+  expect(store.masteredCount).toBe(120);
 });
 
-test('前の版でもう10回をこえていた人は、次に書けたときに、たまっていた分をもらえる', () => {
+test('前の版で、同じ文字をくり返してもらったシールは残る。次からは新しい文字で数える', () => {
   const kana = { あ: { plays: 23, cleared: true, frees: 23, reads: 0, misses: [], lastPlayed: 'x' } };
-  const store = new Store(memory({ [KEY]: JSON.stringify({ version: 1, kana, stickers: ['hira-a'] }) }));
-  expect(store.untilMilestone).toBe(1);
-  expect(store.recordClear('あ', 'free')).toEqual(['free-10', 'free-20']);
-  expect(store.untilMilestone).toBe(6); // 24回書いたので、次は30回
+  const store = new Store(memory({ [KEY]: JSON.stringify({ version: 1, kana, stickers: ['free-10', 'free-20'] }) }));
+  expect(store.masteredCount).toBe(1);
+  expect(store.recordClear('あ', 'free')).toEqual([]);
+  expect(store.recordClear('い', 'free')).toEqual([]);
+  expect(store.data.stickers).toEqual(['free-10', 'free-20']);
 });
 
 test('漢字を1回で読めると、記録と宝石が増える', () => {

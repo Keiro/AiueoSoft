@@ -91,7 +91,7 @@ export const readingQuiz =
             if (first) store.recordRead(target.char);
             drawDots();
             bird.classList.add('hop', ...(first ? ['crowned'] : []));
-            say(TALK.right, first ? TALK.gotGem : TALK.wellDone);
+            say(TALK.right, first ? TALK.readWell : TALK.wellDone);
             if (first) sound.sparkle();
             else sound.success();
             confetti(el, 30, first ? 'jewel' : 'paper');

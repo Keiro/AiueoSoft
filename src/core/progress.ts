@@ -124,10 +124,9 @@ export const stickerId = (script: Script, rowId: string) => `${script}-${rowId}`
 /** 行を「じぶんで」でそろえたときの、プリンセスと宝石のシール */
 export const treasureId = (script: Script, rowId: string) => `${script}-${rowId}-gem`;
 
-/** 「じぶんで」が合計この回数になるたびに、ごほうびシールを1枚もらえる */
-export const MILESTONE_STEP = 10;
-export const MILESTONES: readonly number[] = Array.from({ length: 10 }, (_, i) => (i + 1) * MILESTONE_STEP);
-export const milestoneId = (times: number) => `free-${times}`;
+/** 「じぶんで」書ける文字がこの数になると、ごほうびシールを1枚もらえる */
+export const MILESTONES: readonly number[] = Array.from({ length: 10 }, (_, i) => (i + 1) * 10);
+export const milestoneId = (chars: number) => `free-${chars}`;
 
 const WEAK_RATE = 0.5;
 const WEAK_MAX = 10;
@@ -166,15 +165,9 @@ export class Store {
     this.save();
   }
 
-  /** 「じぶんで」で書けた回数の合計 */
-  get freeTotal(): number {
-    return Object.values(this.data.kana).reduce((n, r) => n + r.frees, 0);
-  }
-
-  /** 次のごほうびシールまで、あと何回か。全部もらったら null */
-  get untilMilestone(): number | null {
-    const next = MILESTONES.find((m) => !this.data.stickers.includes(milestoneId(m)));
-    return next === undefined ? null : Math.max(1, next - this.freeTotal);
+  /** 「じぶんで」書けた文字の数。同じ文字を何度書いても1つと数える */
+  get masteredCount(): number {
+    return Object.values(this.data.kana).filter((r) => r.frees > 0).length;
   }
 
   isMastered(char: string): boolean {
@@ -206,7 +199,8 @@ export class Store {
       give(stickerId(script, row.id), row.chars.every((c) => this.isCleared(c)));
       give(treasureId(script, row.id), row.chars.every((c) => this.isMastered(c)));
     }
-    if (step === 'free') for (const m of MILESTONES) give(milestoneId(m), this.freeTotal >= m);
+    // 新しい文字が書けたときだけ。書ける文字をくり返しても、シールは増えない
+    if (step === 'free' && r.frees === 1) for (const m of MILESTONES) give(milestoneId(m), this.masteredCount >= m);
     this.save();
     return earned;
   }

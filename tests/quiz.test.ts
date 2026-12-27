@@ -33,7 +33,7 @@ test('どの行にも、いつものシールと特別なシールが1枚ずつ�
     for (const kind of ['friend', 'treasure']) expect(STICKERS.filter((s) => s.script === script && s.kind === kind)).toHaveLength(rowsOf(script).length);
 });
 
-test('「じぶんで」10回ごとのごほうびシールが、100回まで10枚ある', () => {
+test('「じぶんで」書ける文字が10増えるごとのごほうびシールが、100文字まで10枚ある', () => {
   const list = STICKERS.filter((s) => s.kind === 'milestone');
   expect(list.map((s) => s.id)).toEqual([10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((n) => `free-${n}`));
 });

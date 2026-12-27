@@ -4,12 +4,12 @@ import { infoOf } from '../../data/info.ts';
 import { directionHint, getKana } from '../../data/kana.ts';
 import { KANJI_ROWS, kanjiInfo } from '../../data/kanji.ts';
 import { rowOf, scriptOf, SCRIPTS, speechOf } from '../../data/rows.ts';
-import { AWARD, GOING, LOCKED, notThis, PRAISE, strokeLine, TALK, TROUBLE, untilLine } from '../../data/talk.ts';
+import { AWARD, GOING, LOCKED, notThis, PRAISE, strokeLine, TALK, TROUBLE } from '../../data/talk.ts';
 import { chick } from '../chick.ts';
 import { h } from '../dom.ts';
 import { glyph } from '../glyph.ts';
 import { infoCard, introPanel, quizPanel } from '../reading.ts';
-import { encourage, partyPanel, picker, praiseFor, stampCount } from '../party.ts';
+import { curiousAbout, encourage, partyPanel, picker, praiseFor } from '../party.ts';
 import { STICKERS, stickerArt } from '../stickers.ts';
 import { WritingPad, type Step } from '../writingPad.ts';
 import { badge, confetti, gem, lock, type Mark } from './common.ts';
@@ -255,7 +255,7 @@ export const practice =
       drawProgress();
       if (free) {
         streak++;
-        told = celebrate(praiseFor({ first, misses, streak }, pick), earned);
+        told = celebrate(praiseFor({ first, misses, streak }, pick));
       } else {
         const praise = pick(PRAISE);
         show(praise, ...(opened ? [TALK.opened] : []));
@@ -276,11 +276,10 @@ export const practice =
     }
 
     /** 「じぶんで」で書けたときの、大きなお祝い */
-    function celebrate({ shout, line }: { shout: string; line: string }, earned: string[]): Promise<void> {
-      const left = store.untilMilestone;
-      const full = earned.some((id) => STICKERS.find((x) => x.id === id)?.kind === 'milestone');
-      show(line, untilLine(left, full));
-      const party = partyPanel(shout, full ? 10 : stampCount(store));
+    function celebrate({ shout, line }: { shout: string; line: string }): Promise<void> {
+      const more = curiousAbout(char(), pick);
+      show(line, more);
+      const party = partyPanel(shout);
       stage.append(party);
       el.classList.add('fever');
       bird.classList.add('crowned');
@@ -293,7 +292,7 @@ export const practice =
         party.classList.add('calm');
         el.classList.remove('fever');
       });
-      return sound.speak([speechOf(char()), shout, ...(pending.length ? [] : [line, untilLine(left, full)])], 900);
+      return sound.speak([speechOf(char()), shout, ...(pending.length ? [] : [line, more])], 900);
     }
 
     /** 漢字を1回で読めたとき */

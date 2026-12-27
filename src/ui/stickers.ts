@@ -258,7 +258,7 @@ const KANJI: Record<string, Sticker> = {
   },
 };
 
-/** friend: なぞって行をそろえた / treasure: じぶんで行をそろえた / milestone: じぶんで 10かいごと */
+/** friend: なぞって行をそろえた / treasure: じぶんで行をそろえた / milestone: じぶんで 書ける文字が10増えるごと */
 export type StickerKind = 'friend' | 'treasure' | 'milestone';
 
 export interface StickerInfo {
@@ -270,7 +270,7 @@ export interface StickerInfo {
 }
 
 const FRIENDS: Record<Script, Record<string, Sticker>> = { hira: { ...HIRA, ...HIRA_DAKU }, kata: { ...KATA, ...KATA_DAKU }, upper: UPPER, lower: LOWER, kanji: KANJI };
-const drawings = new Map<string, { inner: string; color: string; kind: StickerKind; times?: number }>();
+const drawings = new Map<string, { inner: string; color: string; kind: StickerKind; chars?: number }>();
 
 export const STICKERS: StickerInfo[] = [
   ...COURSES.flatMap(({ id: script, rows }) => [
@@ -287,10 +287,10 @@ export const STICKERS: StickerInfo[] = [
       return { id, script, kind: 'treasure' as const, label };
     }),
   ]),
-  ...MILESTONES.map((times, i) => {
-    const id = milestoneId(times);
+  ...MILESTONES.map((chars, i) => {
+    const id = milestoneId(chars);
     const { label, inner, color } = MILESTONE_ART[i]!;
-    drawings.set(id, { inner, color, kind: 'milestone', times });
+    drawings.set(id, { inner, color, kind: 'milestone', chars });
     return { id, script: null, kind: 'milestone' as const, label };
   }),
 ];
@@ -300,7 +300,7 @@ const RAINBOW = ['#ff6f91', '#ff9a3c', '#ffd84d', '#6cc36c', '#3ba3dc', '#9b7be0
 const sparkles = `<g class="sparkles" fill="#fff" stroke="#ffc93c" stroke-width="1"><path transform="translate(14,24)" d="${SPARKLE}"/><path transform="translate(88,30) scale(.75)" d="${SPARKLE}"/><path transform="translate(84,80) scale(.9)" d="${SPARKLE}"/></g>`;
 
 export function stickerArt(id: string): SVGSVGElement {
-  const { inner, color, kind, times } = drawings.get(id)!;
+  const { inner, color, kind, chars } = drawings.get(id)!;
   if (kind === 'friend') {
     return art(
       '-6 -6 112 112',
@@ -316,7 +316,7 @@ export function stickerArt(id: string): SVGSVGElement {
       'sticker treasure',
     );
   }
-  // 10かいごとのごほうびは、虹色の花の形のふちと、回数のリボン
+  // 10文字ごとのごほうびは、虹色の花の形のふちと、文字の数のリボン
   const petals = Array.from({ length: 12 }, (_, i) => {
     const a = (i * Math.PI) / 6;
     return `<circle cx="${(50 + 45 * Math.cos(a)).toFixed(1)}" cy="${(50 + 45 * Math.sin(a)).toFixed(1)}" r="11.500" fill="${RAINBOW[i % 6]}"/>`;
@@ -324,7 +324,7 @@ export function stickerArt(id: string): SVGSVGElement {
   return art(
     '-8 -8 116 116',
     `${petals}<circle cx="50" cy="50" r="46.500" fill="#fff"/><circle cx="50" cy="50" r="44" fill="${color}" opacity=".45"/><g transform="translate(11,6) scale(.78)">${inner}</g>
-     <path d="M12,83l-8,18l14,-4zM88,83l8,18l-14,-4z" fill="#c22f6e"/><path d="M12,82q38,12 76,0v17q-38,12 -76,0z" fill="#ee5a90" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><text x="50" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">${times}かい</text>${sparkles}`,
+     <path d="M12,83l-8,18l14,-4zM88,83l8,18l-14,-4z" fill="#c22f6e"/><path d="M12,82q38,12 76,0v17q-38,12 -76,0z" fill="#ee5a90" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><text x="50" y="102" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">${chars}もじ</text>${sparkles}`,
     'sticker milestone',
   );
 }

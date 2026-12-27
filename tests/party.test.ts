@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { encourage, picker, praiseFor } from '../src/ui/party.ts';
+import { allTalk, WHICH_WORD } from '../src/data/talk.ts';
+import { curiousAbout, encourage, picker, praiseFor } from '../src/ui/party.ts';
 
 test('同じ言葉は続けて出ない', () => {
   const pick = picker();
@@ -33,4 +34,14 @@ test('励ましは、本当にそうだったときだけ「じょうずにな�
   expect(say({ why: 'reverse' })[1]).toBe('むきを かえて みよう');
   expect(say({ why: 'order' })[1]).toBe('さきに こっちだよ');
   expect(say({ count: 3 })).toEqual(['ひよこも てつだうよ！', 'うすい せんを なぞってね']);
+});
+
+test('「この じの つく ことばは？」は、答えが見つかる文字でだけ聞く', () => {
+  const words = (char: string) => curiousAbout(char, (list) => list.join('|'));
+  for (const c of 'あんぱアA山') expect(words(c), c).toContain(WHICH_WORD);
+  for (const c of 'をヲっャー') expect(words(c), c).not.toContain(WHICH_WORD);
+});
+
+test('ひよこは、シールまでの回数や、シールをもらえることを話さない', () => {
+  expect(allTalk().filter((t) => /シール|スタンプ|ほうせき|あと .*かい/.test(t))).toEqual(['シールちょう']);
 });
