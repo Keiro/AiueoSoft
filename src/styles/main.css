@@ -125,8 +125,6 @@ header h2 { flex: 1 1 auto; }
 .star { display: block; width: 24px; height: 24px; background: #dfe3ec; clip-path: polygon(50% 0, 64% 32%, 98% 36%, 73% 59%, 80% 93%, 50% 76%, 20% 93%, 27% 59%, 2% 36%, 36% 32%); }
 .star.on { background: #ffbd17; }
 .gem { display: block; width: 26px; height: 29px; overflow: visible; filter: drop-shadow(0 1px 2px rgb(160 40 110 / 0.35)); }
-.gems { display: flex; align-items: center; gap: 8px; padding: 6px 18px 6px 14px; border-radius: 28px; background: #fff; font-size: 24px; }
-.gems .gem { width: 34px; height: 38px; }
 .big .gem { display: inline-block; vertical-align: -5px; margin-right: 6px; }
 
 .bubble { position: relative; background: #fff; border-radius: 28px; padding: 16px 18px; display: grid; align-content: center; text-align: center; line-height: 1.5; font-size: clamp(18px, 2.4vmin + 6px, 25px); }
@@ -146,6 +144,7 @@ header h2 { flex: 1 1 auto; }
 @keyframes drift { to { transform: translateX(34px); } }
 .home h1 { display: flex; gap: clamp(6px, 1.4vmin, 14px); margin-top: 26px; }
 .home h1 span { width: clamp(50px, 12vmin, 104px); aspect-ratio: 1; padding: 1.2vmin; background: #fff; border-radius: 26%; box-shadow: 0 5px 0 var(--shade); }
+.home h1 .glyph { height: auto; aspect-ratio: 1; }
 .home h1 span:nth-child(even) { translate: 0 10px; }
 .lead { font-size: clamp(20px, 4vmin, 32px); }
 .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: min(760px, 100%); }
@@ -164,7 +163,6 @@ header h2 { flex: 1 1 auto; }
 .name.sub { --c: var(--purple); --cd: var(--purple-d); }
 .home > .chick { position: absolute; left: calc(1.5vw + env(safe-area-inset-left)); bottom: 3vh; width: clamp(84px, 10.5vw, 170px); }
 .hold { overflow: hidden; }
-.home > .gems { position: absolute; min-height: 56px; top: calc(16px + env(safe-area-inset-top)); left: calc(18px + env(safe-area-inset-left)); }
 .home > .hold { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: calc(18px + env(safe-area-inset-right)); }
 .hold { min-height: 64px; padding: 6px 20px; border-radius: 32px; background: #fff; font-size: 16px; line-height: 1.25; display: grid; place-content: center; touch-action: none; }
 .hold > * { position: relative; }

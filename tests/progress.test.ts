@@ -52,6 +52,8 @@ test('「じぶんで」で書くと宝石が増え、行がそろうと特別�
   expect(store.isMastered('ん')).toBe(false);
   expect(store.recordClear('ん', 'free')).toEqual(['hira-wa-gem']);
   expect(store.data.gems).toBe(3);
+  store.recordClear('わ', 'free');
+  expect(store.data.gems).toBe(3); // もう書けた文字では増えない
   const solo = new Store(memory());
   expect([...'やゆよ'].flatMap((c) => solo.recordClear(c, 'free'))).toEqual(['hira-ya', 'hira-ya-gem']);
 });
@@ -80,10 +82,13 @@ test('前の版で、同じ文字をくり返してもらったシールは残�
   expect(store.data.stickers).toEqual(['free-10', 'free-20']);
 });
 
-test('漢字を1回で読めると、記録と宝石が増える', () => {
+test('漢字を初めて1回で読めると、宝石が増える。同じ漢字では増えない', () => {
   const store = new Store(memory());
-  store.recordRead('山');
+  expect(store.recordRead('山')).toBe(true);
   expect(store.data.kana['山']).toMatchObject({ reads: 1, cleared: false });
+  expect(store.data.gems).toBe(1);
+  expect(store.recordRead('山')).toBe(false);
+  expect(store.data.kana['山']!.reads).toBe(2);
   expect(store.data.gems).toBe(1);
 });
 

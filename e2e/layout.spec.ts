@@ -40,7 +40,12 @@ for (const [name, width, height] of SIZES) {
           });
         });
       }, lines);
-    await inside('.mode, .sub, .seg, .hold, .gems');
+    await inside('.mode, .sub, .seg, .hold');
+    // 「あいうえお」の札は正方形(Safari では、中の字の高さしだいで縦に伸びることがある)
+    for (const el of await page.locator('.home h1 span').all()) {
+      const b = (await el.boundingBox())!;
+      expect(Math.abs(b.width - b.height), JSON.stringify(b)).toBeLessThan(1);
+    }
     const chick = await page.locator('.home > .chick').boundingBox();
     for (const el of await page.locator('.mode, .sub').all()) {
       const b = (await el.boundingBox())!;

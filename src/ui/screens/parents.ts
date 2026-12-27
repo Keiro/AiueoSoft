@@ -91,7 +91,7 @@ export function parents(app: App, notice = ''): Screen {
     store.clearProgress();
     drawRecords();
     erase.textContent = '消しました';
-  } }, '記録とシールと宝石を消す');
+  } }, '記録とシールを消す');
 
   const code = h('textarea', { class: 'code', readonly: true, rows: 4, 'aria-label': 'ひっこしコード', onclick: () => code.select() });
   const copied = h('small', { 'aria-live': 'polite' });
@@ -118,8 +118,8 @@ export function parents(app: App, notice = ''): Screen {
     }
     store.data = mergeSave(store.data, theirs);
     store.save();
-    const { kana, stickers, gems } = store.data;
-    app.show((a) => parents(a, `記録をとりこみました。書けた文字 ${Object.values(kana).filter((r) => r.cleared).length}、シール ${stickers.length}枚、宝石 ${gems}こ になりました。`));
+    const { kana, stickers } = store.data;
+    app.show((a) => parents(a, `記録をとりこみました。書けた文字 ${Object.values(kana).filter((r) => r.cleared).length}、シール ${stickers.length}枚 になりました。`));
   } }, '記録をとりこむ');
 
   const moved = location.protocol === 'https:' && !location.href.startsWith(HOME_URL);
@@ -143,7 +143,7 @@ export function parents(app: App, notice = ''): Screen {
         choice('ボタンの位置', 'leftHanded', [[false, '右'], [true, '左(左利き用)']])),
       h('section', {}, h('h3', {}, '記録'), h('p', { class: 'legend' }, h('i', { class: 'good' }), 'すらすら書けた', h('i', { class: 'weak' }), 'つまずきが多い', h('i', {}), 'これから', gem(), 'じぶんで書けた'), detail, tables, erase),
       h('section', {}, h('h3', {}, '記録のひっこし'),
-        h('p', {}, '記録・シール・宝石・名前・設定を、別の機器や別のページに移せます。'),
+        h('p', {}, '記録・シール・名前・設定を、別の機器や別のページに移せます。'),
         h('h4', {}, '1. 移す元で'), h('small', {}, 'コードには、お子さんの名前と練習の記録が入っています。家族以外に送らないでください。'), make, made,
         h('h4', {}, '2. 移す先で'), h('small', {}, '今ある記録は消えず、合わさります。設定は、コードのものに変わります。'), pasted, take, failed),
       h('section', { class: 'credit' }, h('h3', {}, 'このソフトについて'),

@@ -214,6 +214,7 @@ test('じぶんで書くと、宝石と、なぞったときとは別の特別�
     await press(page, 'じぶんで');
     await write(page, 'free', c, swipe);
     await expect(page.locator('.party .shout')).toBeVisible();
+    await expect(page.locator('.party .gem')).toHaveCount(1);
     await expect(page.locator('.party .friends .chick')).toHaveCount(4);
     await expect(page.locator('.bubble span')).toHaveCount(2);
     await expect(page.locator('.bubble')).not.toContainText(/シール|あと/);
@@ -227,7 +228,7 @@ test('じぶんで書くと、宝石と、なぞったときとは別の特別�
   await press(page, 'つぎに すすむ');
   await expect(page.locator('.written .gem')).toHaveCount(3);
   await press(page, 'おわる');
-  await expect(page.locator('.gems')).toHaveText('3');
+  expect((await saved(page)).gems).toBe(3);
   await press(page, /シールちょう/);
   await expect(page.locator('.special .slot.got')).toHaveCount(1);
   await expect(page.locator('.slot.got')).toHaveCount(2);
@@ -317,7 +318,6 @@ test('よみかた クイズは、読みを聞いて漢字を選ぶ', async ({ p
 test('前の版の記録とシールは、そのまま残る', async ({ page }) => {
   await seed(page, { kana: { あ: { plays: 3, cleared: true, misses: [], lastPlayed: '' } }, stickers: ['hira-ka', 'kata-a'] });
   await page.goto('');
-  await expect(page.locator('.gems')).toHaveText('0');
   await press(page, /えらんで/);
   await expect(page.locator('.star.on')).toHaveCount(1);
   await press(page, 'もどる');
@@ -398,9 +398,12 @@ test('じぶんで書ける文字が10になると、ごほうびシールをも
   await expect(dialog).toContainText('じぶんで 10もじ かけるように なったね！');
   await expect(dialog).toContainText('はなの ようせい');
   await press(page, 'やったー！');
-  // もう一度書いても、数は増えない
+  // もう一度書いても、数は増えず、宝石も出ない
   await press(page, 'もういちど');
   await write(page, 'free', 'パ', swipe);
+  await expect(page.locator('.party .shout')).toBeVisible();
+  await expect(page.locator('.party .gem')).toHaveCount(0);
+  expect((await saved(page)).gems).toBe(1);
   await press(page, 'もどる');
   await press(page, 'もどる');
   await press(page, /シールちょう/);
@@ -612,7 +615,7 @@ test('ひっこしコードで、別の機器に記録とシールを移せる',
   await expect(other.locator('small.warn')).toContainText('コードを読めませんでした');
   await field.fill(code);
   await press(other, '記録をとりこむ');
-  await expect(other.locator('.tip.done')).toHaveText('記録をとりこみました。書けた文字 6、シール 2枚、宝石 3こ になりました。');
+  await expect(other.locator('.tip.done')).toHaveText('記録をとりこみました。書けた文字 6、シール 2枚 になりました。');
   await expect(other.getByLabel(/お子さんの名前/)).toHaveValue('はなこ');
   await other.reload();
   expect(await saved(other)).toMatchObject({ name: 'はなこ', gems: 3, stickers: ['kata-a', 'hira-a'], settings: { level: 'gentle' }, kana: { お: { plays: 4, frees: 3 }, か: { cleared: true } } });

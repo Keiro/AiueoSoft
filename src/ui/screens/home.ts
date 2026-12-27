@@ -6,7 +6,7 @@ import { chick } from '../chick.ts';
 import { h } from '../dom.ts';
 import { glyph } from '../glyph.ts';
 import { stickerArt } from '../stickers.ts';
-import { gemCount, holdButton, scriptToggle } from './common.ts';
+import { holdButton, scriptToggle } from './common.ts';
 import { startName, startWeak } from './modes.ts';
 import { parents } from './parents.ts';
 import { randomRange } from './range.ts';
@@ -27,7 +27,6 @@ export function home(app: App): Screen {
     h('div', { class: 'cloud c2' }),
     h('div', { class: 'hill h1' }),
     h('div', { class: 'hill h2' }),
-    gemCount(app.store),
     holdButton('おうちのひと', 3000, () => app.show(parents)),
     h(
       'h1',

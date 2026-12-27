@@ -31,7 +31,7 @@ export interface SaveData {
   settings: Settings;
   kana: Record<string, KanaRecord>;
   stickers: string[];
-  /** 「じぶんで」などでもらった宝石の数 */
+  /** 「じぶんで」で初めて書けた文字と、初めて1回で読めた漢字でもらった宝石の数。画面には出さない */
   gems: number;
   randomRows: Record<Script, string[]>;
   randomQueue: Record<string, string[]>;
@@ -176,7 +176,7 @@ export class Store {
 
   /**
    * 書けたことを記録し、新しくもらえたシールを返す。
-   * 「じぶんで」なら宝石も1つ増え、行がそろうと特別なシールになる。
+   * 「じぶんで」なら、新しい文字のときだけ宝石が1つ増え、行がそろうと特別なシールになる。
    */
   recordClear(char: string, step: 'trace' | 'free' = 'trace', now = new Date()): string[] {
     const r = this.record(char);
@@ -185,7 +185,7 @@ export class Store {
     r.lastPlayed = now.toISOString();
     if (step === 'free') {
       r.frees++;
-      this.data.gems++;
+      if (r.frees === 1) this.data.gems++;
     }
     const earned: string[] = [];
     const give = (id: string, complete: boolean) => {
@@ -205,11 +205,14 @@ export class Store {
     return earned;
   }
 
-  /** 漢字を、まちがえずに読めた。宝石が1つ増える */
-  recordRead(char: string): void {
-    this.record(char).reads++;
-    this.data.gems++;
+  /** 漢字を、まちがえずに読めた。その漢字で初めてなら宝石が1つ増え、true を返す */
+  recordRead(char: string): boolean {
+    const r = this.record(char);
+    r.reads++;
+    const fresh = r.reads === 1;
+    if (fresh) this.data.gems++;
     this.save();
+    return fresh;
   }
 
   /** 今のコースで、つまずきの多い順に最大10文字。きれいに書けるようになった文字は外れていく。 */

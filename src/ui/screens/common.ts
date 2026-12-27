@@ -16,10 +16,6 @@ export const badge = (mark: Mark | null): Element =>
 export const markOf = (store: Store, char: string): Mark | null =>
   store.isMastered(char) ? 'gem' : store.isCleared(char) ? 'star' : null;
 
-/** 集めた宝石の数 */
-export const gemCount = (store: Store): HTMLElement =>
-  h('p', { class: 'gems', 'aria-label': `ほうせき ${store.data.gems}こ` }, gem(), h('b', {}, String(store.data.gems)));
-
 /** ひらがな・カタカナ・ABC・abc・かんじ の切り替え */
 export function scriptToggle(app: App, onChange: () => void): HTMLElement {
   return h(

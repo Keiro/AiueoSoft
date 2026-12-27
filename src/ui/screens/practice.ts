@@ -255,7 +255,7 @@ export const practice =
       drawProgress();
       if (free) {
         streak++;
-        told = celebrate(praiseFor({ first, misses, streak }, pick));
+        told = celebrate(praiseFor({ first, misses, streak }, pick), first);
       } else {
         const praise = pick(PRAISE);
         show(praise, ...(opened ? [TALK.opened] : []));
@@ -276,10 +276,10 @@ export const practice =
     }
 
     /** 「じぶんで」で書けたときの、大きなお祝い */
-    function celebrate({ shout, line }: { shout: string; line: string }): Promise<void> {
+    function celebrate({ shout, line }: { shout: string; line: string }, first: boolean): Promise<void> {
       const more = curiousAbout(char(), pick);
       show(line, more);
-      const party = partyPanel(shout);
+      const party = partyPanel(shout, first);
       stage.append(party);
       el.classList.add('fever');
       bird.classList.add('crowned');
@@ -295,11 +295,12 @@ export const practice =
       return sound.speak([speechOf(char()), shout, ...(pending.length ? [] : [line, more])], 900);
     }
 
-    /** 漢字を1回で読めたとき */
-    function reward(): void {
+    /** 漢字を1回で読めたとき。fresh: その漢字で初めてなので、宝石も出す */
+    function reward(fresh: boolean): void {
       bird.classList.add('crowned');
       sound.sparkle();
       confetti(el, 44, 'jewel');
+      if (!fresh) return;
       const pop = h('div', { class: 'gem-pop', 'aria-hidden': 'true' }, gem());
       stage.append(pop);
       later(1900, () => pop.remove());
@@ -326,8 +327,7 @@ export const practice =
             show(TALK.right, target.say);
             speak([TALK.right, target.say]);
             if (first) {
-              store.recordRead(char());
-              reward();
+              reward(store.recordRead(char()));
             } else {
               sound.success();
               confetti(el);

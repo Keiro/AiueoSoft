@@ -2,7 +2,7 @@ import { backButton, type App, type Screen } from '../../app.ts';
 import { h } from '../dom.ts';
 import { TALK } from '../../data/talk.ts';
 import { STICKERS, stickerArt, type StickerInfo } from '../stickers.ts';
-import { badge, gem, gemCount, scriptToggle } from './common.ts';
+import { badge, gem, scriptToggle } from './common.ts';
 import { home } from './home.ts';
 
 export function stickerBook(app: App): Screen {
@@ -33,7 +33,7 @@ export function stickerBook(app: App): Screen {
     el: h(
       'main',
       { class: `book ${app.script}` },
-      h('header', {}, backButton(back), h('h2', {}, TALK.book), gemCount(app.store), h('p', { class: 'count' }, `${have.size} / ${STICKERS.length}`)),
+      h('header', {}, backButton(back), h('h2', {}, TALK.book), h('p', { class: 'count' }, `${have.size} / ${STICKERS.length}`)),
       milestone,
       scriptToggle(app, () => app.show(stickerBook)),
       page('じぶんで ぜんぶ かくと もらえる とくべつな シール', 'treasure'),

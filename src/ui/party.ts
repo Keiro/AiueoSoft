@@ -72,14 +72,14 @@ const HANAMARU = (() => {
   return d;
 })();
 
-/** 書く場所の上に重ねる、花丸・ほめ言葉・宝石 */
-export const partyPanel = (shout: string): HTMLElement =>
+/** 書く場所の上に重ねる、花丸とほめ言葉。first: 初めて書けた文字なので、宝石も出す */
+export const partyPanel = (shout: string, first: boolean): HTMLElement =>
   h(
     'div',
     { class: 'party', 'aria-hidden': 'true' },
     art('0 0 100 100', `<path class="edge" pathLength="1" d="${HANAMARU}"/><path pathLength="1" d="${HANAMARU}"/>`, 'hanamaru'),
     h('p', { class: 'shout' }, ...[...shout].map((c, i) => h('span', { style: `--i:${i}` }, c === ' ' ? '\u00a0' : c))),
-    art('0 0 100 112', GEM, 'gem pop'),
+    first && art('0 0 100 112', GEM, 'gem pop'),
     // 色ちがいのひよこたちが、飛びはねて応援する
     h('div', { class: 'friends' }, ...['pink', 'mint', 'sky', 'violet'].map((c) => chick(`hop ${c}`))),
   );
