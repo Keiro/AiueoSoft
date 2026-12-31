@@ -28,10 +28,14 @@ export class App {
 
   constructor(root: HTMLElement) {
     this.root = root;
-    window.addEventListener('popstate', () => {
-      const back = this.current?.back;
-      if (back) back();
-    });
+    window.addEventListener('popstate', () => this.goBack());
+  }
+
+  /** 1つ前の画面に戻る。戻る先のないホームでは false */
+  goBack(): boolean {
+    const back = this.current?.back;
+    back?.();
+    return !!back;
   }
 
   show(factory: ScreenFactory): void {

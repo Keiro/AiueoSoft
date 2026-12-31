@@ -15,5 +15,8 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 // 記録が自動で消されにくくなるよう頼んでおく
 void navigator.storage?.persist?.().catch(() => false);
 
+// Android アプリの「戻る」(MainActivity.java)から呼ばれる
+if (import.meta.env.MODE === 'app') Object.assign(window, { goBack: () => app.goBack() });
+
 app.show(home);
 app.sound.preload();

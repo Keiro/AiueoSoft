@@ -1,12 +1,13 @@
 import { defineConfig } from 'vitest/config';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   // どの場所に置いても動くよう、相対パスで書き出す(GitHub Pages では /AiueoSoft/ になる)
   base: './',
   build: { target: ['safari16.4', 'chrome111'] },
   test: { include: ['tests/**/*.test.ts'] },
-  plugins: [
+  // Android アプリ(npm run apk)は全部のファイルを中に持つので、オフライン用の保存はいらない
+  plugins: mode === 'app' ? [] : [
     VitePWA({
       registerType: 'autoUpdate',
       // 新しい版が届いても、書いている途中で画面を読み込み直さない(次に開いたときに変わる)
@@ -33,4 +34,4 @@ export default defineConfig({
       },
     }),
   ],
-});
+}));

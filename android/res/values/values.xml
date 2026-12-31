@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">あいうえお</string>
+    <!-- main.css の空色(sky)と同じ。読みこみ中に白く光らないように -->
+    <color name="sky">#cdebfa</color>
+    <!-- build-icons.ts の背景と同じ -->
+    <color name="icon">#ff6f91</color>
+    <style name="App" parent="@android:style/Theme.Material.Light.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/sky</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>

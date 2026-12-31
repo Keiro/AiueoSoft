@@ -122,8 +122,10 @@ export function parents(app: App, notice = ''): Screen {
     app.show((a) => parents(a, `記録をとりこみました。書けた文字 ${Object.values(kana).filter((r) => r.cleared).length}、シール ${stickers.length}枚 になりました。`));
   } }, '記録をとりこむ');
 
-  const moved = location.protocol === 'https:' && !location.href.startsWith(HOME_URL);
-  const installed = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+  /** npm run apk で作る Android アプリ。公開ページとも、ホーム画面への追加とも関係がない */
+  const inApp = import.meta.env.MODE === 'app';
+  const moved = !inApp && location.protocol === 'https:' && !location.href.startsWith(HOME_URL);
+  const installed = inApp || matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 
   return {
     el: h(

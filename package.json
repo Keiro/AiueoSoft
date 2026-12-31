@@ -15,7 +15,8 @@
     "data": "node scripts/build-strokes.ts",
     "font": "node scripts/build-font.ts",
     "voice": "node scripts/build-voice.ts",
-    "icons": "node scripts/build-icons.ts"
+    "icons": "node scripts/build-icons.ts",
+    "apk": "tsc && node scripts/build-apk.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

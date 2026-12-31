@@ -25,6 +25,19 @@ npm run e2e        # 画面のテスト(先に build が必要。初回は npx p
 | `npm run font` | 画面の文言に新しい文字が増えたとき(忘れると単体テストが知らせる) |
 | `npm run voice` | ひよこの言葉や、漢字・シールの名前を変えたとき(忘れると単体テストが知らせる)。先に `data/voice.json` に読みを書く。VOICEVOX と ffmpeg が必要([詳細](docs/design.md#11-音)) |
 | `npm run icons` | アイコンを変えるとき |
+| `npm run apk` | Fire などに入れるアプリを作るとき(下の説明) |
+
+## Fire タブレットのアプリにする
+
+同じソースをそのまま入れた Android アプリ(Fire OS 7 / Android 9 以上)を作ります。通信はせず、許可も何も求めません。JDK と Android SDK(build-tools・platforms・platform-tools)が必要です。
+
+```sh
+npm run apk              # build/aiueo-soft.apk を作る
+npm run apk -- install   # 作って、USB でつないだ端末に入れる(端末の USB デバッグをオンに)
+```
+
+- ソフトを変えたら、もう一度入れ直せば上書きされます。練習の記録は残ります。
+- 署名には `~/.android/debug.keystore` を使います。別の鍵で作ると上書きできず、いちど消してから入れ直すことになります(記録も消えます)。
 
 ## 公開
 
